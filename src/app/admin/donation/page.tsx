@@ -1,14 +1,49 @@
-import { cookies } from "next/headers"
 import { getContent } from "@/lib/content-store"
-import { adminLogin } from "@/app/admin/events/actions"
 import { saveDonation } from "./actions"
+import { AdminPageHeader } from "@/components/admin/admin-page-header"
+import { AdminCheckbox, AdminField, AdminSubmit, AdminTextarea } from "@/components/admin/admin-form"
 
 export const instant = false
+
+/** Donation editor — auth is handled by the (dashboard) layout. */
 export default async function AdminDonationPage() {
-  const jar = await cookies()
-  if (!process.env.ADMIN_SECRET) return <main className="site-container p-6"><h1 className="text-xl font-bold">Admin setup required</h1><p className="mt-2">Set ADMIN_SECRET before enabling donation management.</p></main>
-  if (jar.get("ghdm-admin")?.value !== process.env.ADMIN_SECRET) return <main className="site-container max-w-md p-6"><h1 className="text-xl font-bold">Donation administration</h1><form action={adminLogin} className="mt-4 space-y-3"><label className="block text-sm">Admin secret<input name="secret" type="password" required className="mt-1 w-full rounded border p-2" /></label><button className="rounded bg-[var(--m-blue)] px-4 py-2 text-white">Sign in</button></form></main>
   const { donation } = await getContent()
-  const field = (name: string, value?: string, label?: string) => <label className="block text-sm">{label || name}<input name={name} defaultValue={value} className="mt-1 w-full rounded border p-2" /></label>
-  return <main className="site-container p-6"><h1 className="text-xl font-bold">Donation editor</h1><form action={saveDonation} className="mt-5 grid gap-3 md:grid-cols-2">{field("titleBn", donation.title.bn, "Title (বাংলা)")}{field("titleEn", donation.title.en, "Title (English)")}<label className="md:col-span-2">Description (বাংলা)<textarea name="descriptionBn" defaultValue={donation.description.bn} rows={3} className="mt-1 w-full rounded border p-2" /></label><label className="md:col-span-2">Description (English)<textarea name="descriptionEn" defaultValue={donation.description.en} rows={3} className="mt-1 w-full rounded border p-2" /></label>{field("purposeBn", donation.purpose.bn, "Purpose (বাংলা)")}{field("purposeEn", donation.purpose.en, "Purpose (English)")}{field("bankName", donation.bankName, "Bank name")}{field("branch", donation.branch, "Branch")}{field("accountName", donation.accountName, "Account name")}{field("accountNumber", donation.accountNumber, "Account number")}{field("routingNumber", donation.routingNumber, "Routing number")}{field("mobileProvider", donation.mobileProvider, "Mobile provider")}{field("mobileNumber", donation.mobileNumber, "Mobile number")}<label>Instructions (বাংলা)<textarea name="instructionsBn" defaultValue={donation.instructions.bn} rows={4} className="mt-1 w-full rounded border p-2" /></label><label>Instructions (English)<textarea name="instructionsEn" defaultValue={donation.instructions.en} rows={4} className="mt-1 w-full rounded border p-2" /></label><label>Contact (বাংলা)<input name="contactBn" defaultValue={donation.contact.bn} className="mt-1 w-full rounded border p-2" /></label><label>Contact (English)<input name="contactEn" defaultValue={donation.contact.en} className="mt-1 w-full rounded border p-2" /></label><label className="flex items-center gap-2"><input name="published" type="checkbox" defaultChecked={donation.published} /> Published</label><button className="rounded bg-[var(--m-blue)] px-4 py-2 text-white md:col-span-2">Save donation information</button></form></main>
+  const field = (name: string, value?: string, label?: string) => (
+    <AdminField label={label || name} name={name} defaultValue={value} />
+  )
+
+  return (
+    <div className="flex flex-col gap-5">
+      <AdminPageHeader
+        title="অনুদান ব্যবস্থাপনা"
+        description="অনুদান পেজের ব্যাংক, মোবাইল ও নির্দেশনা তথ্য হালনিগাদ করুন।"
+        breadcrumb={[{ label: "ড্যাশবোর্ড", href: "/admin" }, { label: "অনুদান ব্যবস্থাপনা" }]}
+      />
+
+      <form
+        action={saveDonation}
+        className="grid gap-3.5 rounded-xl border border-admin-outline-variant bg-admin-surface-container-lowest p-space-md shadow-xs sm:grid-cols-2"
+      >
+        {field("titleBn", donation.title.bn, "শিরোনাম (বাংলা)")}
+        {field("titleEn", donation.title.en, "শিরোনাম (English)")}
+        <AdminTextarea label="বিবরণ (বাংলা)" name="descriptionBn" defaultValue={donation.description.bn} rows={3} className="sm:col-span-2" />
+        <AdminTextarea label="বিবরণ (English)" name="descriptionEn" defaultValue={donation.description.en} rows={3} className="sm:col-span-2" />
+        {field("purposeBn", donation.purpose.bn, "উদ্দেশ্য (বাংলা)")}
+        {field("purposeEn", donation.purpose.en, "উদ্দেশ্য (English)")}
+        {field("bankName", donation.bankName, "ব্যাংকের নাম")}
+        {field("branch", donation.branch, "শাখা")}
+        {field("accountName", donation.accountName, "হিসাবের নাম")}
+        {field("accountNumber", donation.accountNumber, "হিসাব নম্বর")}
+        {field("routingNumber", donation.routingNumber, "রাউটিং নম্বর")}
+        {field("mobileProvider", donation.mobileProvider, "মোবাইল প্রদানকারী")}
+        {field("mobileNumber", donation.mobileNumber, "মোবাইল নম্বর")}
+        <AdminTextarea label="নির্দেশনা (বাংলা)" name="instructionsBn" defaultValue={donation.instructions.bn} rows={4} className="sm:col-span-2" />
+        <AdminTextarea label="নির্দেশনা (English)" name="instructionsEn" defaultValue={donation.instructions.en} rows={4} className="sm:col-span-2" />
+        {field("contactBn", donation.contact.bn, "যোগাযোগ (বাংলা)")}
+        {field("contactEn", donation.contact.en, "যোগাযোগ (English)")}
+        <AdminCheckbox label="প্রকাশিত" name="published" defaultChecked={donation.published} />
+        <AdminSubmit label="অনুদান তথ্য সংরক্ষণ করুন" className="sm:col-span-2" />
+      </form>
+    </div>
+  )
 }

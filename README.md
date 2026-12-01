@@ -16,6 +16,28 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Signing in (admin & teachers)
+
+This project has two private areas that are separate from the public website:
+
+| Area | URL | Credential |
+| --- | --- | --- |
+| Admin dashboard (incl. Media Library / Google Drive) | `/login` | role + secret from `.env` |
+| Teacher portal (scoped file uploads) | `/teacher/login` | per-teacher access code from `TEACHER_ACCOUNTS` |
+
+Show the current local credentials without opening `.env`:
+
+```bash
+npm run credentials             # masked
+npm run credentials -- --show   # full values
+```
+
+Every environment variable, how to obtain the Google OAuth client and the token encryption key,
+login walkthroughs, troubleshooting and the production checklist are documented in
+**[docs/credentials-and-login.md](docs/credentials-and-login.md)**.
+The Google Drive architecture and security model are in
+[docs/google-drive-integration.md](docs/google-drive-integration.md).
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

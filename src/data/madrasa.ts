@@ -7,7 +7,7 @@
 export { institution } from "./institution/institution"
 export { navItems, footerLinks, type NavChild, type NavItem } from "./navigation/navigation"
 export { heroSlides, type HeroSlide } from "./hero/hero"
-export { tickerNotice, notices, type NoticeItem } from "./notices/notices"
+export { tickerNotice } from "./notices/notices"
 export { aboutSection } from "./about/about"
 export { principalMessage, vicePrincipalMessage, type Leadership } from "./leadership/leadership"
 export { quickLinks, type QuickLink } from "./sidebar/sidebar"

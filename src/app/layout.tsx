@@ -2,10 +2,6 @@ import { inter, solaimanLipi } from "@/fonts/Fonts";
 import type { Metadata, Viewport } from "next";
 import { SITE, createPageMetadata } from "@/lib/seo";
 import { LanguageProvider } from "@/components/language-provider";
-import { TopBar } from "@/components/layout/top-bar";
-import { SiteHeader } from "@/components/layout/site-header";
-import { Navbar } from "@/components/layout/navbar";
-import { SiteFooter } from "@/components/layout/site-footer";
 import "./globals.css";
 
 export const metadata: Metadata = createPageMetadata({
@@ -20,6 +16,20 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+/**
+ * Root layout — intentionally bare.
+ *
+ * It only provides <html>/<body>, fonts and the (non-visual) language
+ * provider. Every visual shell lives in its own route group:
+ *
+ * - (public)/layout.tsx  → public website chrome (TopBar, SiteHeader,
+ *   Navbar, SiteFooter, centered site-frame + tapestry gutters)
+ * - admin/layout.tsx     → separate admin application shell (sidebar +
+ *   topbar), with its own server-side auth gate
+ *
+ * The public website chrome must NEVER be rendered here — otherwise it
+ * wraps admin pages too.
+ */
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -28,19 +38,7 @@ export default function RootLayout({
   return (
     <html lang="bn">
       <body className={`${inter.variable} ${solaimanLipi.variable} antialiased`}>
-        <LanguageProvider>
-          {/* One centered white frame for the entire portal: header chrome,
-              page content and footer all live inside it, and the body's
-              decorative tapestry shows in the gutters around it on wide
-              screens (never on top of content). */}
-          <div className="site-frame flex flex-col">
-            <TopBar />
-            <SiteHeader />
-            <Navbar />
-            {children}
-            <SiteFooter />
-          </div>
-        </LanguageProvider>
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

@@ -1,0 +1,91 @@
+import { NextResponse } from "next/server"
+import { assertCategoryAllowed, canAccessRecord, requireDriveActor } from "@/lib/drive/auth"
+import {
+  isDriveCategoryId,
+  NOTICE_ATTACHMENT_MIME_TYPES,
+  toPublicDriveFile,
+  type DriveCategoryId,
+  type PublicDriveFile,
+  type DriveVisibility,
+} from "@/lib/drive/categories"
+import { getDriveConfig } from "@/lib/drive/config"
+import {
+  assertSameOrigin,
+  assertUploadRateLimit,
+  assertUploadSize,
+  errorResponse,
+} from "@/lib/drive/http"
+import { DriveIntegrationError } from "@/lib/drive/client"
+import { getDriveConnectionStatus, uploadFile } from "@/lib/drive/service"
+import { listDriveFileRecords } from "@/lib/drive/store"
+
+/** List selectable notice attachments for authorized notice editors. */
+export async function GET() {
+  try {
+    const actor = await requireDriveActor()
+    assertCategoryAllowed(actor, "notices")
+
+    const files: PublicDriveFile[] = (await listDriveFileRecords())
+      .filter(
+        (record) =>
+          canAccessRecord(actor, record) &&
+          record.category === "notices" &&
+          NOTICE_ATTACHMENT_MIME_TYPES.some((mimeType) => mimeType === record.mimeType)
+      )
+      .map(toPublicDriveFile)
+
+    const connection = await getDriveConnectionStatus()
+    return NextResponse.json({ ok: true, files, maxUploadMb: connection.maxUploadMb })
+  } catch (error) {
+    return errorResponse(error)
+  }
+}
+
+/**
+ * Upload one file to the category folder in Google Drive.
+ * Auth, category permission, MIME/extension/magic-byte validation and size
+ * limits are all enforced here on the server.
+ */
+export async function POST(request: Request) {
+  try {
+    const actor = await requireDriveActor()
+    assertSameOrigin(request)
+    assertUploadRateLimit(request)
+
+    const config = getDriveConfig()
+    assertUploadSize(request, config.maxUploadBytes)
+
+    const form = await request.formData()
+    const file = form.get("file")
+    if (!(file instanceof File)) {
+      throw new DriveIntegrationError("FILE_REQUIRED", "Choose a file to upload.", 400)
+    }
+    const categoryValue = String(form.get("category") ?? "")
+    if (!isDriveCategoryId(categoryValue)) {
+      throw new DriveIntegrationError("CATEGORY_REQUIRED", "Choose a valid file category.", 400)
+    }
+    const category: DriveCategoryId = categoryValue
+    const visibilityValue = String(form.get("visibility") ?? (actor.canPublish ? "public" : "institutional"))
+    const visibility: DriveVisibility =
+      visibilityValue === "public" && actor.canPublish
+        ? "public"
+        : visibilityValue === "private"
+          ? "private"
+          : "institutional"
+    const title = String(form.get("title") ?? "").trim()
+
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const record = await uploadFile(actor, {
+      category,
+      title: title || undefined,
+      visibility,
+      fileName: file.name,
+      declaredMime: file.type,
+      bytes,
+    })
+
+    return NextResponse.json({ ok: true, file: toPublicDriveFile(record) }, { status: 201 })
+  } catch (error) {
+    return errorResponse(error)
+  }
+}

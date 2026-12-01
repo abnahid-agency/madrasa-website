@@ -1,31 +1,39 @@
-import Image from "next/image"
-import Link from "next/link"
-import { footerLinks, institution, locationMap, socialLinks } from "@/data/madrasa"
-import { UI, type LocalizedText } from "@/lib/i18n"
-import { T } from "@/components/language-provider"
-import { FooterYear } from "@/components/layout/footer-year"
-import { ChevronRight, Mail, MapPin, Phone } from "lucide-react"
-import { FaFacebookF, FaInstagram, FaYoutube } from "react-icons/fa6"
-import type { IconType } from "react-icons"
+import { T } from "@/components/language-provider";
+import { FooterYear } from "@/components/layout/footer-year";
+import {
+  footerLinks,
+  institution,
+  locationMap,
+  socialLinks,
+} from "@/data/madrasa";
+import { UI, type LocalizedText } from "@/lib/i18n";
+import { ChevronRight, Mail, MapPin, Phone } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import type { IconType } from "react-icons";
+import { FaFacebookF, FaInstagram, FaYoutube } from "react-icons/fa6";
 
 const socialIcons: Record<(typeof socialLinks)[number]["id"], IconType> = {
   facebook: FaFacebookF,
   youtube: FaYoutube,
   instagram: FaInstagram,
-}
+};
 
 const headings = {
-  links: { bn: "ওয়েবসাইট লিংক", en: "Website Links" } satisfies LocalizedText,
+  links: { bn: "গুরুত্বপূর্ণ লিংক", en: "Important Links" } satisfies LocalizedText,
   contact: { bn: "যোগাযোগ", en: "Contact" } satisfies LocalizedText,
-  location: { bn: "আমাদের অবস্থান", en: "Our Location" } satisfies LocalizedText,
-}
+  location: {
+    bn: "আমাদের অবস্থান",
+    en: "Our Location",
+  } satisfies LocalizedText,
+};
 
 function FooterHeading({ text }: { text: LocalizedText }) {
   return (
     <h2 className="mb-4 text-[16px] font-bold text-white">
       <T t={text} />
     </h2>
-  )
+  );
 }
 
 /**
@@ -57,21 +65,28 @@ export function SiteFooter() {
           />
           <div className="min-w-0">
             <p className="text-[19px] font-bold leading-snug">
-              <T as="span" t={{ bn: institution.bengaliName, en: institution.englishName }} />
+              <T
+                as="span"
+                t={{ bn: institution.bengaliName, en: institution.englishName }}
+              />
             </p>
             <p className="text-[13.5px] text-white/85">
-              <T as="span" t={{ bn: institution.englishName, en: institution.bengaliName }} />
+              <T
+                as="span"
+                t={{ bn: institution.englishName, en: institution.bengaliName }}
+              />
             </p>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/75">
               <T t={institution.addressShort} />
             </p>
             <p className="text-[13.5px] text-white/75">
-              EIIN: {institution.eiin} | <T t={{ bn: "মাদরাসা কোড", en: "Madrasah code" }} />:{" "}
+              EIIN: {institution.eiin} |{" "}
+              <T t={{ bn: "মাদরাসা কোড", en: "Madrasah code" }} />:{" "}
               {institution.madrasahCode}
             </p>
             <div className="mt-3 flex items-center gap-2.5">
               {socialLinks.map((social) => {
-                const Icon = socialIcons[social.id]
+                const Icon = socialIcons[social.id];
                 return (
                   <a
                     key={social.id}
@@ -81,9 +96,13 @@ export function SiteFooter() {
                     aria-label={`${social.label} — ${institution.englishName}`}
                     className="grid size-9 place-items-center rounded-md bg-[var(--m-social)] text-white transition-colors hover:bg-[var(--m-blue)]"
                   >
-                    <Icon className="size-4" aria-label={social.label} role="img" />
+                    <Icon
+                      className="size-4"
+                      aria-label={social.label}
+                      role="img"
+                    />
                   </a>
-                )
+                );
               })}
             </div>
           </div>
@@ -119,7 +138,10 @@ export function SiteFooter() {
                 href={institution.phoneHref}
                 className="flex items-center gap-2.5 transition-colors hover:text-white"
               >
-                <Phone className="size-4 shrink-0 opacity-80" aria-hidden="true" />
+                <Phone
+                  className="size-4 shrink-0 opacity-80"
+                  aria-hidden="true"
+                />
                 {institution.phone}
               </a>
             </li>
@@ -128,12 +150,18 @@ export function SiteFooter() {
                 href={`mailto:${institution.email}`}
                 className="flex items-center gap-2.5 transition-colors hover:text-white"
               >
-                <Mail className="size-4 shrink-0 opacity-80" aria-hidden="true" />
+                <Mail
+                  className="size-4 shrink-0 opacity-80"
+                  aria-hidden="true"
+                />
                 {institution.email}
               </a>
             </li>
             <li className="flex items-start gap-2.5">
-              <MapPin className="mt-0.5 size-4 shrink-0 opacity-80" aria-hidden="true" />
+              <MapPin
+                className="mt-0.5 size-4 shrink-0 opacity-80"
+                aria-hidden="true"
+              />
               <T t={institution.addressFull} />
             </li>
           </ul>
@@ -142,22 +170,19 @@ export function SiteFooter() {
         {/* Location */}
         <div>
           <FooterHeading text={headings.location} />
+
+          <iframe
+            src={locationMap.embedUrl}
+            title={locationMap.imageAlt.en}
+            width="352"
+            height="180"
+            loading="lazy"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="w-full max-w-[352px] rounded-md ring-1 ring-white/25"
+          />
+
           <Link
-            href={locationMap.directionsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block overflow-hidden rounded-md ring-1 ring-white/25 transition-opacity hover:opacity-90"
-          >
-            <Image
-              src={locationMap.image}
-              alt={locationMap.imageAlt.bn}
-              width={352}
-              height={136}
-              sizes="(max-width: 1024px) 100vw, 352px"
-              className="h-auto w-full max-w-[352px]"
-            />
-          </Link>
-          <a
             href={locationMap.directionsUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -165,7 +190,7 @@ export function SiteFooter() {
           >
             <T t={UI.getDirections} />
             <ChevronRight className="size-4" aria-hidden="true" />
-          </a>
+          </Link>
         </div>
       </div>
 
@@ -173,8 +198,10 @@ export function SiteFooter() {
         <div className="site-container flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 text-[12.5px] text-white/75 sm:px-6">
           <p>
             © <FooterYear />{" "}
-            <T t={{ bn: institution.bengaliName, en: institution.englishName }} /> |{" "}
-            <T t={UI.allRightsReserved} />।
+            <T
+              t={{ bn: institution.bengaliName, en: institution.englishName }}
+            />{" "}
+            | <T t={UI.allRightsReserved} />।
           </p>
           <p>
             <T t={UI.developedBy} />
@@ -182,5 +209,5 @@ export function SiteFooter() {
         </div>
       </div>
     </footer>
-  )
+  );
 }

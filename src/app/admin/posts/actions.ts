@@ -3,11 +3,11 @@
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { getContent, saveContent, slugify } from "@/lib/content-store"
-import { requireAdmin } from "@/app/admin/events/actions"
+import { requirePermission } from "@/lib/admin-auth"
 import type { Post, PostStatus, PostType } from "@/data/posts/posts"
 
 export async function savePost(formData: FormData): Promise<void> {
-  await requireAdmin()
+  await requirePermission("content")
   const state = await getContent(); const text = (name: string) => String(formData.get(name) || "").trim()
   const title = { bn: text("titleBn"), en: text("titleEn") }; const slug = slugify(text("slug") || title.en || title.bn)
   if (!title.bn || !title.en || !slug) throw new Error("Bengali title, English title and slug are required")

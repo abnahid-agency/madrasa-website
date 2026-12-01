@@ -1,14 +1,41 @@
-import { cookies } from "next/headers"
 import { events as seedEvents } from "@/data/events/events"
 import { getContent } from "@/lib/content-store"
-import { adminLogin, saveEvent } from "./actions"
+import { saveEvent } from "./actions"
+import { AdminPageHeader } from "@/components/admin/admin-page-header"
+import { AdminCheckbox, AdminField, AdminSubmit, AdminTextarea } from "@/components/admin/admin-form"
 
 export const instant = false
 
+/** Event editor — auth is handled by the (dashboard) layout. */
 export default async function AdminEventsPage() {
-  const jar = await cookies()
-  if (!process.env.ADMIN_SECRET) return <main className="site-container p-6"><h1 className="text-xl font-bold">Admin setup required</h1><p className="mt-2">Set ADMIN_SECRET before enabling event management.</p></main>
-  if (jar.get("ghdm-admin")?.value !== process.env.ADMIN_SECRET) return <main className="site-container max-w-md p-6"><h1 className="text-xl font-bold">Event administration</h1><form action={adminLogin} className="mt-4 space-y-3"><label className="block text-sm">Admin secret<input name="secret" type="password" required className="mt-1 w-full rounded border p-2" /></label><button className="rounded bg-[var(--m-blue)] px-4 py-2 text-white">Sign in</button></form></main>
-  const state = await getContent(); const event = state.events[0] || seedEvents[0]
-  return <main className="site-container p-6"><h1 className="text-xl font-bold">Event editor</h1><p className="mt-1 text-sm text-slate-600">Local server-action editor. Competition and photo relationships remain in the same content record.</p><form action={saveEvent} className="mt-5 grid gap-3 md:grid-cols-2"><input type="hidden" name="originalSlug" value={event.slug} /><label>Title (বাংলা)<input name="titleBn" defaultValue={event.title.bn} required className="mt-1 w-full rounded border p-2" /></label><label>Title (English)<input name="titleEn" defaultValue={event.title.en} required className="mt-1 w-full rounded border p-2" /></label><label>Slug<input name="slug" defaultValue={event.slug} required className="mt-1 w-full rounded border p-2" /></label><label>Date (বাংলা)<input name="dateBn" defaultValue={event.date.bn} className="mt-1 w-full rounded border p-2" /></label><label>Date (English)<input name="dateEn" defaultValue={event.date.en} className="mt-1 w-full rounded border p-2" /></label><label>Location (বাংলা)<input name="locationBn" defaultValue={event.location?.bn} className="mt-1 w-full rounded border p-2" /></label><label>Location (English)<input name="locationEn" defaultValue={event.location?.en} className="mt-1 w-full rounded border p-2" /></label><label className="md:col-span-2">Short description<input name="shortBn" defaultValue={event.shortDescription.bn} className="mt-1 w-full rounded border p-2" /></label><label className="md:col-span-2">Full description<textarea name="descriptionBn" defaultValue={event.description.bn} rows={5} className="mt-1 w-full rounded border p-2" /></label><label className="flex items-center gap-2"><input name="published" type="checkbox" defaultChecked={event.published} /> Published</label><button className="rounded bg-[var(--m-blue)] px-4 py-2 text-white md:col-span-2">Save event</button></form></main>
+  const state = await getContent()
+  const event = state.events[0] || seedEvents[0]
+
+  return (
+    <div className="flex flex-col gap-5">
+      <AdminPageHeader
+        title="ইভেন্ট ব্যবস্থাপনা"
+        description="স্থানীয় সার্ভার-অ্যাকশন এডিটর। প্রতিযোগিতা ও ফটো সম্পর্ক একই কনটেন্ট রেকর্ডে থাকে।"
+        breadcrumb={[{ label: "ড্যাশবোর্ড", href: "/admin" }, { label: "ইভেন্ট ব্যবস্থাপনা" }]}
+      />
+
+      <form
+        action={saveEvent}
+        className="grid gap-3.5 rounded-xl border border-admin-outline-variant bg-admin-surface-container-lowest p-space-md shadow-xs sm:grid-cols-2"
+      >
+        <input type="hidden" name="originalSlug" value={event.slug} />
+        <AdminField label="শিরোনাম (বাংলা)" name="titleBn" defaultValue={event.title.bn} required />
+        <AdminField label="শিরোনাম (English)" name="titleEn" defaultValue={event.title.en} required />
+        <AdminField label="স্লাগ" name="slug" defaultValue={event.slug} required />
+        <AdminField label="তারিখ (বাংলা)" name="dateBn" defaultValue={event.date.bn} />
+        <AdminField label="তারিখ (English)" name="dateEn" defaultValue={event.date.en} />
+        <AdminField label="স্থান (বাংলা)" name="locationBn" defaultValue={event.location?.bn} />
+        <AdminField label="স্থান (English)" name="locationEn" defaultValue={event.location?.en} />
+        <AdminTextarea label="সংক্ষিপ্ত বিবরণ (বাংলা)" name="shortBn" defaultValue={event.shortDescription.bn} rows={2} className="sm:col-span-2" />
+        <AdminTextarea label="পূর্ণ বিবরণ (বাংলা)" name="descriptionBn" defaultValue={event.description.bn} rows={5} className="sm:col-span-2" />
+        <AdminCheckbox label="প্রকাশিত" name="published" defaultChecked={event.published} />
+        <AdminSubmit label="ইভেন্ট সংরক্ষণ করুন" className="sm:col-span-2" />
+      </form>
+    </div>
+  )
 }

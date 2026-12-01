@@ -1,21 +1,22 @@
 import Link from "next/link"
-import { tickerNotice } from "@/data/madrasa"
 import { UI } from "@/lib/i18n"
 import { T } from "@/components/language-provider"
 import { Megaphone } from "lucide-react"
+import { formatBnDate, isDateWithinDays } from "@/lib/bn-format"
+import { listPublishedNotices } from "@/lib/notices"
 
-/**
- * Notice bar under the navbar: purple "নোটিশ:" label, CSS-only marquee of the
- * running notice with a red "নতুন" pill, and the notice date on the right.
- * The full text stays in the DOM for reduced-motion visitors and screen readers.
- */
-export function NoticeTicker() {
+export async function NoticeTicker() {
+  const [latestNotice] = await listPublishedNotices(1)
+  if (!latestNotice) return null
+
+  const publishedAt = latestNotice.publishedAt ?? latestNotice.createdAt
+  const isNew = isDateWithinDays(publishedAt, 14)
+  const dateStr = formatBnDate(publishedAt)
+
   const message = (
     <span className="inline-flex items-center gap-2 whitespace-nowrap px-4">
-      <span>
-        <T as="span" t={tickerNotice.text} />
-      </span>
-      {tickerNotice.isNew ? (
+      <span>{latestNotice.title}</span>
+      {isNew ? (
         <span className="inline-flex items-center rounded-full bg-[var(--m-new-pill)] px-2 py-px text-[11px] font-bold text-white">
           <T as="span" t={UI.newBadge} />
         </span>
@@ -44,7 +45,7 @@ export function NoticeTicker() {
       </Link>
 
       <span className="hidden shrink-0 text-[12.5px] text-[var(--m-meta)] sm:block">
-        <T as="span" t={tickerNotice.date} />
+        {dateStr}
       </span>
     </div>
   )

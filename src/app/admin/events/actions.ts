@@ -1,23 +1,15 @@
 "use server"
 
-import { cookies } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getContent, saveContent, slugify, type ContentState } from "@/lib/content-store"
+import { requirePermission } from "@/lib/admin-auth"
 import type { EventItem } from "@/data/events/events"
 
-const cookieName = "ghdm-admin"
-function authorized() { return process.env.ADMIN_SECRET && cookies().then((jar) => jar.get(cookieName)?.value === process.env.ADMIN_SECRET) }
-export async function adminLogin(formData: FormData): Promise<void> {
-  const secret = String(formData.get("secret") || "")
-  if (!process.env.ADMIN_SECRET || secret !== process.env.ADMIN_SECRET) throw new Error("Invalid admin secret")
-  const jar = await cookies(); jar.set(cookieName, secret, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/admin" })
-  redirect("/admin/events")
-}
-export async function requireAdmin() { if (!(await authorized())) throw new Error("Unauthorized") }
+/** Legacy admin actions (events). Every mutation requires content permission. */
 
 export async function saveEvent(formData: FormData) {
-  await requireAdmin()
+  await requirePermission("content")
   const state = await getContent()
   const titleBn = String(formData.get("titleBn") || "").trim()
   const titleEn = String(formData.get("titleEn") || "").trim()

@@ -1,0 +1,2 @@
+ALTER TABLE "DriveFile" ADD COLUMN IF NOT EXISTS "originalName" TEXT;
+ALTER TABLE "DriveFile" ADD COLUMN IF NOT EXISTS "storedName" TEXT;

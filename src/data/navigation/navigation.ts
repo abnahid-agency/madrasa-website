@@ -56,15 +56,10 @@ export const navItems: NavItem[] = [
 ]
 
 export const footerLinks: NavItem[] = [
-  { label: { bn: "হোম", en: "Home" }, href: "/" },
-  { label: { bn: "আমাদের সম্পর্কে", en: "About Us" }, href: "/about" },
-  { label: { bn: "একাডেমিক", en: "Academic" }, href: "/academic" },
-  { label: { bn: "প্রশাসন", en: "Administration" }, href: "/administration" },
-  { label: { bn: "ইভেন্ট", en: "Events" }, href: "/events" },
-  { label: { bn: "শিক্ষক-শিক্ষিকা", en: "Teachers" }, href: "/teachers" },
   { label: { bn: "পরীক্ষার ফলাফল", en: "Exam Results" }, href: "/results" },
-  { label: { bn: "পোস্ট", en: "Posts" }, href: "/posts" },
-  { label: { bn: "গ্যালারি", en: "Gallery" }, href: "/gallery" },
-  { label: { bn: "অনুদান", en: "Donation" }, href: "/donate" },
-  { label: { bn: "যোগাযোগ", en: "Contact" }, href: "/contact" },
+  { label: { bn: "একাডেমিক", en: "Academic" }, href: "/academic" },
+  { label: { bn: "ভর্তি তথ্য", en: "Admission Information" }, href: "/admission" },
+  { label: { bn: "শিক্ষক-শিক্ষিকা", en: "Teachers" }, href: "/teachers" },
+  { label: { bn: "ডাউনলোড", en: "Downloads" }, href: "/downloads" },
+  { label: { bn: "নোটিশ বোর্ড", en: "Notice Board" }, href: "/notices" },
 ]

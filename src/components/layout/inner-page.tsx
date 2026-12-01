@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
 import type { LocalizedText } from "@/lib/i18n"
 import { PageHeader } from "@/components/layout/page-header"
 import { QuickLinks } from "@/components/home/quick-links"
@@ -32,7 +32,16 @@ export function InnerPage({ title, subtitle, children, sidebar }: InnerPageProps
             {sidebar ?? (
               <>
                 <QuickLinks />
-                <NoticeBoard />
+                <Suspense
+                  fallback={
+                    <div
+                      className="h-64 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+                      aria-label="Loading notice board"
+                    />
+                  }
+                >
+                  <NoticeBoard />
+                </Suspense>
               </>
             )}
           </aside>

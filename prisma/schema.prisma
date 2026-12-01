@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model DriveConnection {
+  id                    String    @id @default("institutional")
+  status                String
+  encryptedRefreshToken String
+  encryptedAccessToken  String?
+  accessTokenExpiresAt  DateTime?
+  scopes                Json
+  accountEmail          String?
+  accountName           String?
+  connectedAt           DateTime
+  lastCheckedAt         DateTime?
+  lastError             String?
+  rootFolderId          String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model DriveFolder {
+  key       String   @id
+  category  String?
+  folderId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DriveFile {
+  id                 String    @id
+  driveFileId        String    @unique
+  name               String
+  originalName       String?
+  storedName         String?
+  title              String
+  mimeType           String
+  size               Int?
+  category           String
+  folderId           String
+  ownerId            String
+  ownerName          String
+  ownerKind          String
+  visibility         String
+  publicationStatus  String
+  sharingUrl         String?
+  webContentLink     String?
+  thumbnailLink      String?
+  publicPermissionId String?
+  uploadedAt         DateTime
+  updatedAt          DateTime
+  deletedAt          DateTime?
+  noticeAttachments  Notice[]
+
+  @@index([category])
+  @@index([ownerId])
+  @@index([deletedAt])
+}
+
+model DriveAudit {
+  id          String   @id
+  action      String
+  actorId     String
+  actorName   String
+  actorKind   String
+  driveFileId String?
+  recordId    String?
+  fileName    String?
+  outcome     String
+  detail      String?
+  at          DateTime
+
+  @@index([at])
+  @@index([actorId])
+}
+
+model User {
+  id              String    @id
+  name            String
+  email           String    @unique
+  emailVerified   Boolean   @default(false)
+  image           String?
+  role            String    @default("user")
+  mobile          String?   @unique
+  username        String?   @unique
+  displayUsername String?
+  banned          Boolean   @default(false)
+  banReason       String?
+  banExpires      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions       Session[]
+  accounts       Account[]
+  teacherProfile TeacherProfile?
+  teacher        Teacher?
+
+  @@index([role])
+  @@index([mobile])
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model TeacherProfile {
+  userId            String   @id
+  allowedCategories Json
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Subject {
+  id        String           @id @default(cuid())
+  nameBn    String           @unique
+  nameEn    String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  teachers  TeacherSubject[]
+}
+
+model Teacher {
+  id            String           @id @default(cuid())
+  userId        String?          @unique
+  type          String           @default("TEACHER")
+  nameBn        String
+  nameEn        String
+  gender        String
+  designation   String
+  qualification String?
+  biography     String?
+  photoUrl      String?
+  photoKey      String?
+  photoType     String           @default("DEFAULT_AVATAR")
+  phone         String?
+  email         String?
+  displayOrder  Int              @default(0)
+  isActive      Boolean          @default(true)
+  isPublished   Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subjects      TeacherSubject[]
+
+  @@index([isActive, isPublished, displayOrder])
+  @@index([designation])
+  @@index([gender])
+}
+
+model TeacherSubject {
+  teacherId String
+  subjectId String
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([teacherId, subjectId])
+  @@index([subjectId])
+}
+
+model Notice {
+  id               String     @id
+  memoNo           String
+  title            String
+  titleEn          String?
+  language         String     @default("bn")
+  summary          String?
+  category         String
+  status           String
+  pinned           Boolean    @default(false)
+  publishedAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  body             String     @default("")
+  attachmentName   String?
+  attachmentSize   String?
+  attachmentFileId String?
+  attachmentFile   DriveFile? @relation(fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  views            Int        @default(0)
+  author           String     @default("অফিস (প্রশাসন)")
+
+  @@index([status, publishedAt])
+  @@index([pinned])
+  @@index([attachmentFileId])
+}
