@@ -1,10 +1,10 @@
-import Link from "next/link"
-import { BellDot, Plus } from "lucide-react"
-import { UI } from "@/lib/i18n"
-import { T } from "@/components/language-provider"
 import { SectionCard } from "@/components/home/section-card"
+import { T } from "@/components/language-provider"
 import { formatBnMonthShort, isDateWithinDays, toBnDigits } from "@/lib/bn-format"
+import { UI } from "@/lib/i18n"
 import { listPublishedNotices } from "@/lib/notices"
+import { BellDot, Plus } from "lucide-react"
+import Link from "next/link"
 
 export async function NoticeBoard() {
   const notices = await listPublishedNotices(5)

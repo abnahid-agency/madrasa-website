@@ -1,15 +1,26 @@
+import { Fragment } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { connection } from "next/server"
-import { BellDot, Plus } from "lucide-react"
+import { redirect } from "next/navigation"
+import { BellDot, ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { createPageMetadata } from "@/lib/seo"
 import { UI } from "@/lib/i18n"
 import { T } from "@/components/language-provider"
 import { InnerPage } from "@/components/layout/inner-page"
 import { SectionCard } from "@/components/home/section-card"
-import { NoticeAttachmentDisplay } from "@/components/notices/notice-attachment"
-import { listPublishedNotices } from "@/lib/notices"
-import { formatBnDate } from "@/lib/bn-format"
+import { NoticeCard } from "@/components/notices/notice-card"
+import {
+  listPublishedNoticesPage,
+  NOTICE_PAGE_SIZE,
+} from "@/lib/notices"
+import { formatBnNumber, toBnDigits } from "@/lib/bn-format"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+} from "@/components/ui/pagination"
 
 export const metadata: Metadata = createPageMetadata({
   title: "নোটিশ বোর্ড",
@@ -18,9 +29,38 @@ export const metadata: Metadata = createPageMetadata({
 
 export const instant = false
 
-export default async function NoticesPage() {
-  await connection()
-  const publishedNotices = await listPublishedNotices()
+type NoticesPageProps = {
+  searchParams: Promise<{ page?: string | string[] }>
+}
+
+function getRequestedPage(value: string | string[] | undefined): number {
+  if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) return 1
+  const page = Number(value)
+  return Number.isSafeInteger(page) ? page : 1
+}
+
+function pageHref(page: number): string {
+  return page === 1 ? "/notices" : `/notices?page=${page}`
+}
+
+export default async function NoticesPage({ searchParams }: NoticesPageProps) {
+  const { page: pageParam } = await searchParams
+  const requestedPage = getRequestedPage(pageParam)
+  const { notices, total, page, pageCount } = await listPublishedNoticesPage(
+    requestedPage,
+    NOTICE_PAGE_SIZE
+  )
+
+  if (pageParam !== undefined) {
+    if (Array.isArray(pageParam) || String(requestedPage) !== pageParam) {
+      redirect(pageHref(page))
+    }
+    if (page !== requestedPage) redirect(pageHref(page))
+  }
+
+  const visiblePages = [...new Set([1, page - 1, page, page + 1, pageCount])]
+    .filter((pageNumber) => pageNumber >= 1 && pageNumber <= pageCount)
+    .sort((a, b) => a - b)
 
   return (
     <InnerPage
@@ -42,41 +82,93 @@ export default async function NoticesPage() {
             </span>
           }
         >
-          {publishedNotices.length > 0 ? (
+          {notices.length > 0 ? (
             <ul className="flex flex-col">
-              {publishedNotices.map((notice) => (
-                <li key={notice.id} className="border-b border-slate-100 px-3 py-4 last:border-b-0">
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 w-28 shrink-0 text-xs text-slate-500">
-                      {formatBnDate(notice.publishedAt ?? notice.createdAt)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-[14.5px] font-medium leading-snug text-slate-700">
-                        {notice.title}
-                      </h3>
-                      {notice.summary ? (
-                        <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">
-                          {notice.summary}
-                        </p>
-                      ) : null}
-                      {notice.body ? (
-                        <div
-                          className="notice-content mt-2 text-sm leading-relaxed text-slate-600 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_h1]:my-3 [&_h1]:text-xl [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:my-2 [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:my-2 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:my-2 [&_ul]:list-disc"
-                          dangerouslySetInnerHTML={{ __html: notice.body }}
-                        />
-                      ) : null}
-                      <NoticeAttachmentDisplay attachment={notice.attachment} compact />
-                    </div>
-                  </div>
-                </li>
+              {notices.map((notice) => (
+                <NoticeCard key={notice.id} notice={notice} />
               ))}
             </ul>
           ) : (
             <p className="px-3 py-5 text-center text-sm text-slate-500">
-              কোনো প্রকাশিত নোটিশ নেই
+              <T t={{ bn: "কোনো প্রকাশিত নোটিশ নেই", en: "There are no published notices." }} />
             </p>
           )}
         </SectionCard>
+
+        {pageCount > 1 ? (
+          <div className="flex flex-col items-center gap-3 pt-1">
+            <Pagination aria-label="নোটিশ পৃষ্ঠা / Notice pages">
+              <PaginationContent className="flex-wrap justify-center">
+                {page > 1 ? (
+                  <PaginationItem>
+                    <PaginationLink
+                      href={pageHref(page - 1)}
+                      size="default"
+                      aria-label="আগের পৃষ্ঠা / Previous page"
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">
+                        <T t={{ bn: "আগের", en: "Previous" }} />
+                      </span>
+                    </PaginationLink>
+                  </PaginationItem>
+                ) : null}
+                {visiblePages.map((pageNumber, index) => {
+                  const previousPage = visiblePages[index - 1]
+                  return (
+                    <Fragment key={pageNumber}>
+                      {previousPage && pageNumber - previousPage > 1 ? (
+                        <PaginationItem>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : null}
+                      <PaginationItem>
+                        <PaginationLink
+                          href={pageHref(pageNumber)}
+                          isActive={pageNumber === page}
+                          aria-label={`পৃষ্ঠা ${toBnDigits(pageNumber)} / Page ${pageNumber}`}
+                        >
+                          {toBnDigits(pageNumber)}
+                        </PaginationLink>
+                      </PaginationItem>
+                    </Fragment>
+                  )
+                })}
+                {page < pageCount ? (
+                  <PaginationItem>
+                    <PaginationLink
+                      href={pageHref(page + 1)}
+                      size="default"
+                      aria-label="পরের পৃষ্ঠা / Next page"
+                    >
+                      <span className="hidden sm:inline">
+                        <T t={{ bn: "পরের", en: "Next" }} />
+                      </span>
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </PaginationLink>
+                  </PaginationItem>
+                ) : null}
+              </PaginationContent>
+            </Pagination>
+            <p className="text-center text-xs text-slate-500">
+              <T
+                t={{
+                  bn: `পৃষ্ঠা ${formatBnNumber(page)} / ${formatBnNumber(pageCount)} · মোট ${formatBnNumber(total)}টি নোটিশ`,
+                  en: `Page ${page} of ${pageCount} · ${total} notices`,
+                }}
+              />
+            </p>
+          </div>
+        ) : total > 0 ? (
+          <p className="text-center text-xs text-slate-500">
+            <T
+              t={{
+                bn: `মোট ${formatBnNumber(total)}টি নোটিশ`,
+                en: `${total} notices`,
+              }}
+            />
+          </p>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <Link

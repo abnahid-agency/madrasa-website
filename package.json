@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@imagekit/next": "^2.1.6",
     "@prisma/client": "^6.19.0",
     "@tiptap/extension-text-align": "^3.35.1",
     "@tiptap/react": "^3.35.1",

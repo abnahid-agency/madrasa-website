@@ -97,7 +97,7 @@ function toInput(notice?: Notice | null): NoticeInput {
     summary: notice.summary ?? "",
     category: notice.category,
     status: notice.status,
-    pinned: notice.pinned,
+    pinned: notice.pinned ?? false,
     publishedAt: toLocalInputValue(notice.publishedAt),
     body: notice.body,
     attachmentFileId: notice.attachment?.fileId ?? null,
@@ -196,7 +196,7 @@ export function NoticeFormModal({
   async function uploadAttachment(file: File | undefined) {
     if (!file) return
     if (!NOTICE_ATTACHMENT_MIME_TYPES.some((mimeType) => mimeType === file.type)) {
-      setError("শুধু PDF, JPG, PNG ও WebP ফাইল সংযুক্ত করা যাবে।")
+      setError("শুধু PDF, JPG, PNG, WebP ও GIF ফাইল সংযুক্ত করা যাবে।")
       return
     }
     if (file.size > maxUploadMb * 1024 * 1024) {
@@ -457,7 +457,7 @@ export function NoticeFormModal({
                   {uploading ? "আপলোড হচ্ছে…" : attachment ? "নতুন ফাইল দিয়ে বদলান" : "ফাইল আপলোড"}
                   <input
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,application/pdf,image/jpeg,image/png,image/webp,image/gif"
                     className="sr-only"
                     disabled={uploading}
                     onChange={(event) => {

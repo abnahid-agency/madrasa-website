@@ -100,7 +100,8 @@ Implemented with server-side `fetch`; no `googleapis` dependency.
 | Share / unshare | `drive/v3/files/{id}/permissions` |
 | Delete | `drive/v3/files/{id}` |
 | Storage | `drive/v3/about?fields=storageQuota` |
-| Preview/download | `drive/v3/files/{id}?alt=media` proxied by an authenticated route |
+| Public preview/download | Direct public Drive image, preview, or download URL; no OAuth proxy |
+| Private preview/download | `drive/v3/files/{id}?alt=media` through the authenticated route |
 
 ### Folder tree
 
@@ -132,7 +133,8 @@ Madrasa/
 
 ## 4. Metadata model (no file contents duplicated)
 
-Stored per file in `.data/drive-store.json`:
+Stored per file in the Prisma `DriveFile` model when `DATABASE_URL` is configured, or in
+`.data/drive-store.json` for the local file-backed fallback:
 
 `id`, `driveFileId`, `name`, `title`, `mimeType`, `size`, `category`, `folderId`, `ownerId`,
 `ownerName`, `ownerKind`, `visibility`, `publicationStatus`, `sharingUrl`, `webContentLink`,
@@ -141,10 +143,6 @@ Stored per file in `.data/drive-store.json`:
 Connection record: encrypted refresh/access tokens, expiry, scopes, account email/name, status,
 last error. Folder registry: root ID + per-category/per-path IDs. Audit log: connect, disconnect,
 upload, replace, delete, publish, unpublish with actor, outcome, file reference, timestamp.
-
-**Future Prisma migration**: replace `src/lib/drive/store.ts` with a repository backed by
-`DriveFile`, `DriveConnection`, `DriveFolder`, and `DriveAuditLog` models. Keep the exported
-function signatures; services and UI stay unchanged.
 
 ## 5. Security model
 
@@ -162,11 +160,20 @@ function signatures; services and UI stay unchanged.
   non-empty file, configured size cap (default 20 MB).
 - Delete/replace verify the Drive file still exists, is not trashed, is inside the managed folder,
   and that Google reports `canDelete`/ownership where available.
-- Publishing creates `anyone/reader` with `allowFileDiscovery=false`. Unpublishing removes public
-  permissions **before** marking the record private; if Google refuses, the record stays published
-  rather than claiming a privacy state it does not have.
-- Public pages only read records that are both `visibility=public` **and**
-  `publicationStatus=published`. The file proxy re-checks the record on every request.
+- Publishing creates (or normalizes) an `anyone/reader` permission with
+  `allowFileDiscovery=false`. Unpublishing removes public permissions before clearing the published
+  state. Publishing a notice similarly grants access only to its non-private attachment; that
+  permission is removed when no published/scheduled notice still uses the file.
+- Public previews use the database record and public Drive URL directly. PDFs use Drive's
+  `/preview` interface; images use Drive's image delivery URL; other documents open in Drive.
+  `/api/drive/files/:id/content` redirects public records without obtaining OAuth tokens. Private
+  records continue through the server-authorized proxy and require an admin/teacher session.
+- Public pages only expose records explicitly marked public and published, or non-private notice
+  attachments belonging to published notices. Private records are not made public during reconnect
+  reconciliation.
+- On a successful OAuth reconnection, explicit public records and published/scheduled notice
+  attachments are synchronized with reader-only Drive permissions and their public URLs are
+  refreshed. This restores records created before direct public Drive previews were used.
 - Audit entries record uploads, replacements, deletions, publish/unpublish, connection changes
   and failures. Tokens and raw Google errors are never written to audit details or returned to
   clients.
@@ -174,13 +181,14 @@ function signatures; services and UI stay unchanged.
 
 ## 6. Current limitations / what still requires real credentials
 
-- Google OAuth cannot be exercised here: no client ID/secret or Google account is configured.
-  The connection card shows the missing variable names instead of pretending to connect.
-- The app is single-instance file-backed. For multi-instance/serverless deployment, move the store
-  to the database and use a shared token store.
+- Google OAuth cannot be exercised without configured client credentials and a Google account.
+  The connection card shows missing variable names instead of pretending to connect.
+- PostgreSQL is supported for multi-instance/serverless deployment. The JSON file-backed fallback
+  is local-development-only and requires a single app instance.
 - Teacher accounts are environment-provisioned until a database-backed account model exists.
 - Google Docs/Sheets are not accepted (the integration stores uploaded binaries). Office and PDF
-  files are supported; PDFs/images preview in the browser, others offer download.
+  files are supported; PDFs use Drive Preview, JPG/JPEG/PNG/WebP/GIF use image previews, and other
+  formats offer a Drive open/download option.
 - Storage quota visibility depends on the `drive.file` scope; it is shown only when Google returns it.
 
 ## 7. Implementation phases (completed in this change)
@@ -225,3 +233,8 @@ Verified in this environment:
 Not verified (requires credentials): live OAuth consent, live Drive upload, live sharing
 permission, live delete. These paths return explicit configuration/connection errors until the
 environment variables and Google Cloud setup above are completed.
+
+After deploying the public-preview change, reconnect Google Drive once as a super admin. Existing
+records explicitly marked public and active notice attachments are synchronized during that
+connection; private records are not changed. No Prisma migration or additional environment
+variables are required.

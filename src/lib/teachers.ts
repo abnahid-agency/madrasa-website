@@ -1,11 +1,10 @@
 import "server-only"
 
-import sharp from "sharp"
-import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { getDriveActor } from "@/lib/drive/auth"
-import { deleteFile, uploadFile } from "@/lib/drive/service"
+import { deleteFile } from "@/lib/drive/service"
+import { deleteImageKitAsset, findImageKitAsset } from "@/lib/imagekit/service"
 import { DEFAULT_AVATARS, defaultAvatar, transliterateBnToEn } from "@/lib/teacher-utils"
 
 export { DEFAULT_AVATARS, defaultAvatar, transliterateBnToEn }
@@ -66,7 +65,7 @@ export function parseTeacherForm(formData: FormData) {
       .map((value) => value.trim())
       .filter(Boolean),
     password,
-    file: formData.get("photo") instanceof File ? (formData.get("photo") as File) : null,
+    photoAssetId: clean(formData.get("photoAssetId")),
     useDefault: formData.get("photoType") !== "UPLOADED",
   }
 }
@@ -100,7 +99,26 @@ export async function listTeachers(options?: {
   })
 }
 
-export function toPublicTeacher(teacher: Awaited<ReturnType<typeof listTeachers>>[number]): TeacherPublic {
+export async function listPublicTeachers() {
+  return prisma.teacher.findMany({
+    where: { isActive: true, isPublished: true },
+    select: {
+      id: true,
+      nameBn: true,
+      nameEn: true,
+      gender: true,
+      designation: true,
+      qualification: true,
+      photoUrl: true,
+      subjects: { select: { subject: { select: { nameBn: true } } } },
+    },
+    orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
+  })
+}
+
+export function toPublicTeacher(
+  teacher: Awaited<ReturnType<typeof listPublicTeachers>>[number]
+): TeacherPublic {
   return {
     id: teacher.id,
     nameBn: teacher.nameBn,
@@ -125,32 +143,6 @@ async function ensureSubjects(names: string[]) {
   )
 }
 
-async function processPhoto(file: File): Promise<Uint8Array> {
-  if (!file.type.startsWith("image/")) throw new Error("শুধু ছবি আপলোড করা যাবে।")
-  if (file.size > 8 * 1024 * 1024) throw new Error("ছবির আকার ৮ MB-এর বেশি হতে পারবে না।")
-  const input = new Uint8Array(await file.arrayBuffer())
-  return sharp(input)
-    .resize(512, 512, { fit: "cover", position: "centre" })
-    .webp({ quality: 82 })
-    .toBuffer()
-    .then((buffer) => new Uint8Array(buffer))
-}
-
-async function uploadPhoto(file: File, actorId: string) {
-  const actor = await getDriveActor()
-  if (!actor || actor.kind !== "admin" || actor.id !== actorId) throw new Error("অনুমতি নেই।")
-  const bytes = await processPhoto(file)
-  const record = await uploadFile(actor, {
-    category: "teachers.profiles",
-    title: "Teacher profile",
-    visibility: "public",
-    fileName: `${randomUUID()}.webp`,
-    declaredMime: "image/webp",
-    bytes,
-  })
-  return { key: record.id, url: `/api/drive/files/${record.id}/content` }
-}
-
 export async function saveTeacher(
   input: ReturnType<typeof parseTeacherForm>,
   teacherId?: string,
@@ -171,9 +163,30 @@ export async function saveTeacher(
     }
   }
 
-  const subjects = await ensureSubjects(input.subjectNames)
   let uploaded: { key: string; url: string } | null = null
-  if (input.file && !input.useDefault) uploaded = await uploadPhoto(input.file, `admin:${(await getDriveActor())?.adminRole ?? ""}`)
+  if (!input.useDefault && input.photoAssetId) {
+    const actor = await getDriveActor()
+    if (
+      !actor ||
+      actor.kind !== "admin" ||
+      !actor.canPublish ||
+      !actor.allowedCategories.includes("teachers.profiles")
+    ) {
+      throw new TeacherValidationError("শিক্ষক প্রোফাইল ছবি ব্যবহারের অনুমতি নেই।")
+    }
+    const asset = await findImageKitAsset(input.photoAssetId)
+    if (
+      !asset ||
+      asset.category !== "teachers.profiles" ||
+      (!actor.isSuperAdmin && asset.ownerId !== actor.id)
+    ) {
+      throw new TeacherValidationError("আপলোড করা ছবিটি পাওয়া যায়নি বা ব্যবহারের অনুমতি নেই।")
+    }
+    uploaded = { key: asset.id, url: asset.url }
+  } else if (!input.useDefault && !existing?.photoUrl) {
+    throw new TeacherValidationError("সংরক্ষণের আগে একটি প্রোফাইল ছবি আপলোড করুন।")
+  }
+  const subjects = await ensureSubjects(input.subjectNames)
 
   const teacher = await prisma.teacher.upsert({
     where: { id: recordId },
@@ -190,8 +203,12 @@ export async function saveTeacher(
       displayOrder: input.displayOrder,
       isActive: input.isActive,
       isPublished: input.isPublished,
-      ...(input.useDefault ? { photoUrl: null, photoKey: null, photoType: "DEFAULT_AVATAR" } : {}),
-      ...(uploaded ? { photoUrl: uploaded.url, photoKey: uploaded.key, photoType: "UPLOADED" } : {}),
+      ...(input.useDefault
+        ? { photoUrl: null, photoKey: null, photoProvider: "drive", photoType: "DEFAULT_AVATAR" }
+        : {}),
+      ...(uploaded
+        ? { photoUrl: uploaded.url, photoKey: uploaded.key, photoProvider: "imagekit", photoType: "UPLOADED" }
+        : {}),
       subjects: { deleteMany: {}, create: subjects.map((subject) => ({ subjectId: subject.id })) },
     },
     create: {
@@ -210,6 +227,7 @@ export async function saveTeacher(
       isPublished: input.isPublished,
       photoUrl: uploaded?.url ?? null,
       photoKey: uploaded?.key ?? null,
+      photoProvider: uploaded ? "imagekit" : "drive",
       photoType: uploaded ? "UPLOADED" : "DEFAULT_AVATAR",
       subjects: { create: subjects.map((subject) => ({ subjectId: subject.id })) },
     },
@@ -235,9 +253,29 @@ export async function removeTeacherPhoto(id: string) {
   const teacher = await prisma.teacher.findUnique({ where: { id } })
   if (!teacher) throw new Error("শিক্ষক পাওয়া যায়নি।")
   const actor = await getDriveActor()
+  if (teacher.photoProvider === "imagekit" && teacher.photoKey) {
+    if (!actor || actor.kind !== "admin") throw new Error("অনুমতি নেই।")
+    const asset = await findImageKitAsset(teacher.photoKey)
+    if (
+      asset &&
+      (!actor.allowedCategories.includes("teachers.profiles") ||
+        (!actor.isSuperAdmin && asset.ownerId !== actor.id))
+    ) {
+      throw new Error("শুধু আপলোডকারী বা সুপার অ্যাডমিন এই ছবি সরাতে পারবেন।")
+    }
+    const references = await prisma.teacher.count({
+      where: { photoKey: teacher.photoKey, photoProvider: "imagekit" },
+    })
+    const updated = await prisma.teacher.update({
+      where: { id },
+      data: { photoUrl: null, photoKey: null, photoProvider: "drive", photoType: "DEFAULT_AVATAR" },
+    })
+    if (asset && references === 1) await deleteImageKitAsset(actor, teacher.photoKey)
+    return updated
+  }
   if (teacher.photoKey && actor) await deleteFile(actor, teacher.photoKey)
   return prisma.teacher.update({
     where: { id },
-    data: { photoUrl: null, photoKey: null, photoType: "DEFAULT_AVATAR" },
+    data: { photoUrl: null, photoKey: null, photoProvider: "drive", photoType: "DEFAULT_AVATAR" },
   })
 }

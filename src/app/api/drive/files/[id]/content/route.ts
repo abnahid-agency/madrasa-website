@@ -1,24 +1,29 @@
 import { getDriveActor } from "@/lib/drive/auth"
 import { errorResponse } from "@/lib/drive/http"
-import { getFileContentResponse } from "@/lib/drive/service"
+import { getFileContentResponse, getPublicDriveFileUrl } from "@/lib/drive/service"
 
-/**
- * Authenticated file proxy.
- *
- * Public files are served only when the database record is BOTH visibility
- * "public" AND publicationStatus "published". Every other file requires an
- * authorized admin/teacher session. Google Drive itself is never exposed with
- * a token-bearing URL.
- */
+/** Public previews redirect to Drive; private files remain on the authorized proxy. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params
-    const actor = await getDriveActor()
     const url = new URL(request.url)
     const download = url.searchParams.get("download") === "1"
+    const publicUrl = await getPublicDriveFileUrl(id, download)
+    if (publicUrl) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: publicUrl,
+          "Cache-Control": "public, max-age=60",
+          "Referrer-Policy": "no-referrer",
+        },
+      })
+    }
+
+    const actor = await getDriveActor()
     const { record, response } = await getFileContentResponse(actor, id, {
       download,
       range: request.headers.get("range"),

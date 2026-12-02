@@ -62,6 +62,26 @@ model DriveFile {
   @@index([deletedAt])
 }
 
+model ImageKitAsset {
+  id            String    @id
+  imageKitFileId String    @unique
+  name          String
+  filePath      String
+  url           String
+  mimeType      String
+  size          Int
+  category      String
+  ownerId       String
+  ownerName     String
+  uploadedAt    DateTime
+  updatedAt     DateTime
+  deletedAt     DateTime?
+
+  @@index([category])
+  @@index([ownerId])
+  @@index([deletedAt])
+}
+
 model DriveAudit {
   id          String   @id
   action      String
@@ -178,6 +198,7 @@ model Teacher {
   biography     String?
   photoUrl      String?
   photoKey      String?
+  photoProvider String           @default("drive")
   photoType     String           @default("DEFAULT_AVATAR")
   phone         String?
   email         String?

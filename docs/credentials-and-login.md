@@ -245,6 +245,15 @@ Madrasa/
 └── Administration/
 ```
 
+### ImageKit public images
+
+Public image uploads, including teacher profile photos, use ImageKit and do not require a Google
+Drive OAuth connection. Configure `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, and
+`IMAGEKIT_URL_ENDPOINT` from the ImageKit dashboard; keep the private key server-only. Follow
+[`imagekit-integration.md`](./imagekit-integration.md) for setup and the required Prisma migration.
+Google Drive remains in use for documents, private files, and uploads intentionally marked
+institutional or private.
+
 ### `DRIVE_TOKEN_ENCRYPTION_KEY`
 
 ```bash
@@ -253,8 +262,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 - Must decode to exactly **32 bytes** (AES-256-GCM). A wrong-length key is reported as missing, so
   the UI never claims Drive is ready when token storage would fail.
-- It encrypts the OAuth access/refresh tokens in `.data/drive-store.json`. Tokens never reach the
-  browser and never appear in logs.
+- It encrypts OAuth access/refresh tokens in PostgreSQL's `DriveConnection` record when
+  `DATABASE_URL` is configured, or in `.data/drive-store.json` in local file-backed mode. Tokens
+  never reach the browser and never appear in logs.
 - **Keep it stable.** Changing it after Drive is connected makes the stored tokens unreadable; the
   media library then shows "পুনঃসংযোগ প্রয়োজন" and you press Connect again (files are untouched).
 - Back it up with your other server secrets. Losing it costs one reconnection, not your files.
@@ -262,9 +272,11 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ### Disconnecting
 
 `/admin/media` → **সংযোগ বিচ্ছিন্ন** revokes the token at Google and deletes it locally. File
-metadata stays so the library still lists what exists; reconnecting restores access. Deleting
-`.data/drive-store.json` disconnects **and** forgets all file records (the Drive files themselves
-remain in the account).
+metadata stays so the library still lists what exists. Public previews remain available because
+their reader-only Drive permissions do not depend on OAuth; private file operations and new uploads
+require reconnecting. Reconnecting also synchronizes previously published files. In local
+file-backed mode, deleting `.data/drive-store.json` disconnects **and** forgets local file records;
+with `DATABASE_URL`, use the admin disconnect flow instead. Neither action deletes Drive file bytes.
 
 ---
 
@@ -280,6 +292,9 @@ remain in the account).
 | `GOOGLE_CLIENT_SECRET` | for Drive | OAuth client secret — server only | same dialog / client JSON |
 | `GOOGLE_DRIVE_REDIRECT_URI` | for Drive | must match the console entry exactly | your own URL |
 | `DRIVE_TOKEN_ENCRYPTION_KEY` | for Drive | 32-byte base64 key for token encryption | `node -e "…randomBytes(32)…"` |
+| `IMAGEKIT_PUBLIC_KEY` | for public images | ImageKit upload public key | ImageKit dashboard |
+| `IMAGEKIT_PRIVATE_KEY` | for public images | server-only upload signing and file-management key | ImageKit dashboard |
+| `IMAGEKIT_URL_ENDPOINT` | for public images | HTTPS ImageKit URL endpoint | ImageKit dashboard |
 | `DATABASE_URL` | for PostgreSQL | institutional Drive metadata database | hosting database connection string |
 | `DRIVE_ROOT_FOLDER_NAME` | optional | Drive root folder name (default `Ghuradumbur Madrasa`) | your choice |
 | `DRIVE_MAX_UPLOAD_MB` | optional | upload size cap in MB (default `20`) | your choice |
@@ -386,6 +401,8 @@ Every failed mutation is written to the audit log with the reason (visible in
 - [ ] Serve over HTTPS (cookies are `Secure` when `NODE_ENV=production`).
 - [ ] Publish the OAuth consent screen (or keep it Internal with a Workspace account).
 - [ ] Set `DRIVE_MAX_UPLOAD_MB` to what your host allows per request.
+- [ ] Configure the three ImageKit environment variables and apply the reviewed additive ImageKit
+      migration before deploying code that reads `ImageKitAsset`.
 - [ ] Confirm `.env` and `.data/` are not in version control (`git check-ignore .env .data/drive-store.json`).
 - [ ] Back up `.data/drive-store.json` — it holds the only mapping from site records to Drive files.
 - [ ] Decide on the future database migration (section 8) before running multiple instances: the
@@ -415,14 +432,15 @@ The Drive integration is deliberately layered so these can be added without rewr
 - Resumable uploads for large files, image thumbnailing/compression before upload.
 - Per-teacher quota, duplicate detection (hash), and a quarantine folder for flagged files.
 
-**Phase D — Database migration**
-- Introduce Prisma with `DriveFile`, `DriveConnection`, `DriveFolder`, `DriveAuditLog`.
-- Replace only the internals of `src/lib/drive/store.ts`; keep the exported function signatures so
-  `service.ts` and the UI stay untouched.
+**Phase D — Database migration (implemented)**
+- Prisma persists Drive files, connections, folders, and audit entries when `DATABASE_URL` is set.
+- Keep the `.data/drive-store.json` fallback for single-instance local development; production
+  deployments should use PostgreSQL and apply the checked-in migrations.
 - Move teacher accounts from `TEACHER_ACCOUNTS` to a `Teacher` table with hashed codes and real
   per-teacher grants; replace shared admin secrets with hashed passwords + sessions.
-- Required before running more than one app instance, because the file store is per-process.
+- Required before running more than one app instance if using the file-backed fallback.
 
 **Phase E — Content integration**
-- Attach Drive records to notices/events/results by foreign key instead of the current standalone
-  library, so a published notice can carry its PDF automatically.
+- Notice attachments already use a Prisma foreign key and are shared publicly only while a
+  published/scheduled notice uses them. Add similar relations for events/results if those sections
+  need Drive-managed attachments.

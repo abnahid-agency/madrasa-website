@@ -65,13 +65,18 @@ export async function POST(request: Request) {
       throw new DriveIntegrationError("CATEGORY_REQUIRED", "Choose a valid file category.", 400)
     }
     const category: DriveCategoryId = categoryValue
-    const visibilityValue = String(form.get("visibility") ?? (actor.canPublish ? "public" : "institutional"))
-    const visibility: DriveVisibility =
-      visibilityValue === "public" && actor.canPublish
-        ? "public"
-        : visibilityValue === "private"
-          ? "private"
-          : "institutional"
+    const visibilityValue = String(form.get("visibility") ?? "institutional")
+    if (!["public", "private", "institutional"].includes(visibilityValue)) {
+      throw new DriveIntegrationError("INVALID_VISIBILITY", "Choose a valid file visibility.", 400)
+    }
+    if (visibilityValue === "public" && !actor.canPublish) {
+      throw new DriveIntegrationError(
+        "PUBLISH_FORBIDDEN",
+        "Only authorized administrators can publish documents publicly.",
+        403
+      )
+    }
+    const visibility = visibilityValue as DriveVisibility
     const title = String(form.get("title") ?? "").trim()
 
     const bytes = new Uint8Array(await file.arrayBuffer())

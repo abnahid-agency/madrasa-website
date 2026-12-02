@@ -73,18 +73,29 @@ type GoogleErrorBody = {
     message?: string
     errors?: { reason?: string; message?: string }[]
     error_description?: string
-  }
+  } | string
   error_description?: string
 }
 
 function googleError(response: Response, body: GoogleErrorBody | null): DriveIntegrationError {
-  const reason = body?.error?.errors?.[0]?.reason
+  const reason =
+    typeof body?.error === "object" ? body.error.errors?.[0]?.reason : undefined
+  const oauthError = typeof body?.error === "string" ? body.error : undefined
   const message =
-    body?.error?.message ||
+    (typeof body?.error === "object" ? body.error.message : undefined) ||
+    oauthError ||
     body?.error_description ||
-    body?.error?.error_description ||
+    (typeof body?.error === "object" ? body.error.error_description : undefined) ||
     `Google API request failed (HTTP ${response.status}).`
 
+  if (oauthError === "invalid_grant") {
+    return new DriveIntegrationError(
+      "DRIVE_REFRESH_TOKEN_REJECTED",
+      "Google Drive authorization is no longer valid. Reconnect Google Drive.",
+      401,
+      message
+    )
+  }
   if (response.status === 401) {
     return new DriveIntegrationError(
       "DRIVE_AUTH_EXPIRED",
@@ -245,9 +256,7 @@ async function refreshConnectionToken(
 ): Promise<string> {
   let refreshToken: string
   try {
-    refreshToken =
-      config.refreshToken ||
-      decryptSecret(connection.encryptedRefreshToken, config.encryptionKey)
+    refreshToken = decryptSecret(connection.encryptedRefreshToken, config.encryptionKey)
   } catch {
     await updateStoredConnection({
       status: "reauthorization_required",
@@ -271,6 +280,18 @@ async function refreshConnectionToken(
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : "Token refresh failed"
+    const refreshTokenRejected =
+      error instanceof DriveIntegrationError &&
+      (error.status === 401 ||
+        (error.status === 400 && /invalid_grant|expired|revoked/i.test(message)))
+    if (!refreshTokenRejected) {
+      throw new DriveIntegrationError(
+        "DRIVE_TOKEN_REFRESH_FAILED",
+        "Google Drive could not refresh its authorization. Try again shortly.",
+        502,
+        message
+      )
+    }
     await updateStoredConnection({
       status: "reauthorization_required",
       encryptedAccessToken: null,
@@ -290,9 +311,10 @@ async function refreshConnectionToken(
   await updateStoredConnection({
     status: "connected",
     encryptedAccessToken: encryptSecret(tokens.access_token, config.encryptionKey),
-    // Google can omit refresh_token on a refresh response. The stored
-    // institutional refresh token is intentionally left unchanged.
-    encryptedRefreshToken: connection.encryptedRefreshToken,
+    // Google can omit refresh_token on a refresh response.
+    encryptedRefreshToken: tokens.refresh_token
+      ? encryptSecret(tokens.refresh_token, config.encryptionKey)
+      : connection.encryptedRefreshToken,
     accessTokenExpiresAt: expiresAt,
     lastCheckedAt: new Date().toISOString(),
     lastError: null,
@@ -565,14 +587,37 @@ export async function createAnyonePermission(fileId: string): Promise<string> {
   return body.id
 }
 
+export async function updatePermission(
+  fileId: string,
+  permissionId: string,
+  permission: { role: "reader"; allowFileDiscovery: false }
+): Promise<void> {
+  const response = await authorizedFetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+      fileId
+    )}/permissions/${encodeURIComponent(permissionId)}?supportsAllDrives=true`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(permission),
+    }
+  )
+  await parseGoogleResponse<unknown>(response)
+}
+
 export async function listFilePermissions(
   fileId: string
-): Promise<{ id: string; type: string; role: string }[]> {
+): Promise<{ id: string; type: string; role: string; allowFileDiscovery?: boolean }[]> {
   const body = await driveJson<{
-    permissions?: { id: string; type: string; role: string }[]
+    permissions?: {
+      id: string
+      type: string
+      role: string
+      allowFileDiscovery?: boolean
+    }[]
   }>(
     `/files/${encodeURIComponent(fileId)}/permissions?fields=${encodeURIComponent(
-      "permissions(id,type,role)"
+      "permissions(id,type,role,allowFileDiscovery)"
     )}&supportsAllDrives=true`
   )
   return body.permissions ?? []

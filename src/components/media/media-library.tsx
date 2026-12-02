@@ -7,22 +7,13 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
-  Copy,
   Download,
-  Eye,
   File as FileIcon,
-  FileSpreadsheet,
-  FileText,
   HardDrive,
-  Image as ImageIcon,
-  Link2,
   Loader2,
-  Lock,
   Pencil,
   RefreshCw,
-  Search,
   ShieldCheck,
-  Trash2,
   Unplug,
   Upload,
   X,
@@ -38,7 +29,10 @@ import {
   type DriveVisibility,
   type PublicDriveFile,
 } from "@/lib/drive/categories"
+import { IMAGEKIT_CATEGORY_CONFIG, isImageKitImageCategory, type ImageKitAsset } from "@/lib/imagekit/categories"
+import { uploadImageKitAsset } from "@/lib/imagekit/upload-client"
 import { formatBnDate, toBnDigits } from "@/lib/bn-format"
+import { MediaTable } from "@/components/media/media-table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,9 +48,8 @@ import {
 /**
  * Shared media library UI for the admin dashboard and the teacher portal.
  *
- * It is a pure client component: it never imports `src/lib/drive/*` server
- * modules. All writes go through `/api/drive/*`, which re-checks the session,
- * role, category, ownership and file type on the server.
+ * It is a pure client component: provider credentials stay server-side.
+ * Mutations go through authenticated Drive or ImageKit routes.
  */
 
 type MediaLibraryActor = {
@@ -73,7 +66,9 @@ type Notice = { kind: "success" | "error"; message: string } | null
 
 type Props = {
   mode: "admin" | "teacher"
-  initial: DriveDashboardData
+  initial: DriveDashboardData & {
+    imageKit?: { configured: boolean; missing: string[]; files: ImageKitAsset[] }
+  }
   flash: Notice
   actor: MediaLibraryActor
 }
@@ -82,6 +77,7 @@ type MediaDialog =
   | { kind: "edit-title"; file: PublicDriveFile }
   | { kind: "publish"; file: PublicDriveFile }
   | { kind: "delete"; file: PublicDriveFile }
+  | { kind: "imagekit-delete"; asset: ImageKitAsset }
   | { kind: "disconnect" }
 
 const AUDIT_LABELS: Record<DriveAuditAction, string> = {
@@ -95,17 +91,11 @@ const AUDIT_LABELS: Record<DriveAuditAction, string> = {
   "metadata-refresh": "মেটাডেটা হালনাগাদ",
 }
 
-const IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp"
+const IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp,.gif"
 const DOCUMENT_ACCEPT = `${IMAGE_ACCEPT},.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv`
 
 function acceptFor(category: DriveCategoryId): string {
   return DRIVE_CATEGORIES[category].kind === "image" ? IMAGE_ACCEPT : DOCUMENT_ACCEPT
-}
-
-function FileGlyph({ mimeType }: { mimeType: string }) {
-  const kind = fileKind(mimeType)
-  const Icon = kind === "image" ? ImageIcon : kind === "pdf" ? FileText : kind === "document" ? FileSpreadsheet : FileIcon
-  return <Icon className="h-4.5 w-4.5 shrink-0 text-admin-secondary" aria-hidden />
 }
 
 async function apiRequest(url: string, init: RequestInit): Promise<{ ok: true } & Record<string, unknown>> {
@@ -124,15 +114,10 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
   const [notice, setNotice] = useState<Notice>(flash)
   const [busy, setBusy] = useState<string | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
-  const [query, setQuery] = useState("")
-  const [categoryFilter, setCategoryFilter] = useState<DriveCategoryId | "all">("all")
-  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all")
   const [uploadCategory, setUploadCategory] = useState<DriveCategoryId | "">(
     actor.allowedCategories[0] ?? ""
   )
-  const [visibility, setVisibility] = useState<DriveVisibility>(
-    actor.canPublish ? "public" : "institutional"
-  )
+  const [visibility, setVisibility] = useState<DriveVisibility>("institutional")
   const [title, setTitle] = useState("")
   const [preview, setPreview] = useState<PublicDriveFile | null>(null)
   const [replaceTarget, setReplaceTarget] = useState<PublicDriveFile | null>(null)
@@ -145,25 +130,20 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
   const connected = connection.connected
   const canOperate = connection.configured && connected
   const maxMb = connection.maxUploadMb
+  const imageKitConfigured = initial.imageKit?.configured ?? false
+  const imageKitCategory =
+    uploadCategory && isImageKitImageCategory(uploadCategory) && visibility === "public"
+      ? uploadCategory
+      : null
+  const useImageKitForUpload = imageKitCategory !== null
+  const canUpload = useImageKitForUpload
+    ? imageKitConfigured && actor.canPublish
+    : canOperate
 
   const categories = useMemo(
     () => DRIVE_CATEGORY_LIST.filter((category) => actor.allowedCategories.includes(category.id)),
     [actor.allowedCategories]
   )
-
-  const visibleFiles = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return files.filter((file) => {
-      if (needle && !`${file.title} ${file.name}`.toLowerCase().includes(needle)) return false
-      if (categoryFilter !== "all" && file.category !== categoryFilter) return false
-      if (statusFilter !== "all" && file.publicationStatus !== statusFilter) return false
-      return true
-    })
-  }, [files, query, categoryFilter, statusFilter])
-
-  function canMutate(file: PublicDriveFile): boolean {
-    return actor.isSuperAdmin || file.ownerId === actor.id
-  }
 
   function refresh() {
     router.refresh()
@@ -180,37 +160,46 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
       setNotice({ kind: "error", message: "ফাইল ক্যাটাগরি নির্বাচন করুন।" })
       return
     }
-    if (file.size > maxMb * 1024 * 1024) {
-      setNotice({ kind: "error", message: `ফাইলটি ${maxMb} MB সীমার চেয়ে বড়।` })
-      return
-    }
-
     setBusy("upload")
     setUploadProgress(0)
     setNotice(null)
     try {
-      const form = new FormData()
-      form.set("file", file)
-      form.set("category", uploadCategory)
-      form.set("title", title)
-      form.set("visibility", visibility)
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest()
-        xhr.open("POST", "/api/drive/files")
-        xhr.upload.onprogress = (progressEvent) => {
-          if (progressEvent.lengthComputable) {
-            setUploadProgress(Math.round((progressEvent.loaded / progressEvent.total) * 100))
+    if (imageKitCategory) {
+      const categoryConfig = IMAGEKIT_CATEGORY_CONFIG[imageKitCategory]
+        if (file.size > categoryConfig.maxBytes) {
+          throw new Error(`ফাইলটি ${Math.round(categoryConfig.maxBytes / (1024 * 1024))} MB সীমার চেয়ে বড়।`)
+        }
+      await uploadImageKitAsset(file, imageKitCategory, setUploadProgress)
+      } else {
+        if (file.size > maxMb * 1024 * 1024) {
+          throw new Error(`ফাইলটি ${maxMb} MB সীমার চেয়ে বড়।`)
+        }
+        const form = new FormData()
+        form.set("file", file)
+        form.set("category", uploadCategory)
+        form.set("title", title)
+        form.set("visibility", visibility)
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest()
+          xhr.open("POST", "/api/drive/files")
+          xhr.upload.onprogress = (progressEvent) => {
+            if (progressEvent.lengthComputable) {
+              setUploadProgress(Math.round((progressEvent.loaded / progressEvent.total) * 100))
+            }
           }
-        }
-        xhr.onload = () => {
-          const body = JSON.parse(xhr.responseText || "{}") as { ok?: boolean; error?: string }
-          if (xhr.status >= 200 && xhr.status < 300 && body.ok !== false) resolve()
-          else reject(new Error(body.error || `Request failed (HTTP ${xhr.status}).`))
-        }
-        xhr.onerror = () => reject(new Error("Network error during upload."))
-        xhr.send(form)
+          xhr.onload = () => {
+            const body = JSON.parse(xhr.responseText || "{}") as { ok?: boolean; error?: string }
+            if (xhr.status >= 200 && xhr.status < 300 && body.ok !== false) resolve()
+            else reject(new Error(body.error || `Request failed (HTTP ${xhr.status}).`))
+          }
+          xhr.onerror = () => reject(new Error("Network error during upload."))
+          xhr.send(form)
+        })
+      }
+      setNotice({
+        kind: "success",
+        message: `“${file.name}” ${useImageKitForUpload ? "ImageKit-এ" : "Google Drive-এ"} আপলোড হয়েছে।`,
       })
-      setNotice({ kind: "success", message: `“${file.name}” Google Drive-এ আপলোড হয়েছে।` })
       setTitle("")
       if (uploadRef.current) uploadRef.current.value = ""
       refresh()
@@ -303,6 +292,25 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
     }
   }
 
+  function handleImageKitDelete(asset: ImageKitAsset) {
+    setDialog({ kind: "imagekit-delete", asset })
+  }
+
+  async function submitImageKitDelete(asset: ImageKitAsset) {
+    setBusy(`imagekit-delete:${asset.id}`)
+    setNotice(null)
+    try {
+      await apiRequest(`/api/imagekit/assets/${encodeURIComponent(asset.id)}`, { method: "DELETE" })
+      setNotice({ kind: "success", message: "ImageKit থেকে ছবিটি মুছে ফেলা হয়েছে।" })
+      setDialog(null)
+      refresh()
+    } catch (error) {
+      setNotice({ kind: "error", message: error instanceof Error ? error.message : "ImageKit ছবি মুছে ফেলা যায়নি।" })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function handleReplace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!replaceTarget) return
@@ -368,6 +376,20 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
       input.remove()
     }
     setNotice({ kind: "success", message: "শেয়ারিং লিংক কপি হয়েছে।" })
+  }
+
+  async function copyImageKitLink(asset: ImageKitAsset) {
+    try {
+      await navigator.clipboard.writeText(asset.url)
+    } catch {
+      const input = document.createElement("textarea")
+      input.value = asset.url
+      document.body.appendChild(input)
+      input.select()
+      document.execCommand("copy")
+      input.remove()
+    }
+    setNotice({ kind: "success", message: "ImageKit পাবলিক URL কপি হয়েছে।" })
   }
 
   const storagePercent =
@@ -511,7 +533,7 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
             {mode === "admin" ? "ফাইল আপলোড" : "আমার ফাইল আপলোড"}
           </h2>
           <p className="mt-0.5 text-label-md text-admin-on-surface-variant">
-            ফাইল সরাসরি Google Drive-এ যাবে; সাইটে শুধু মেটাডেটা ও শেয়ারিং রেফারেন্স সংরক্ষিত হবে।
+            প্রকাশ্য ছবি ImageKit-এ যাবে; নথি ও ব্যক্তিগত ফাইল Google Drive-এ থাকবে।
           </p>
 
           {categories.length === 0 ? (
@@ -525,7 +547,7 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                 <select
                   value={uploadCategory}
                   onChange={(event) => setUploadCategory(event.target.value as DriveCategoryId)}
-                  disabled={!canOperate || busy !== null}
+                  disabled={busy !== null}
                   className="w-full cursor-pointer rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none disabled:opacity-60"
                 >
                   {categories.map((category) => (
@@ -541,7 +563,7 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                 <select
                   value={visibility}
                   onChange={(event) => setVisibility(event.target.value as DriveVisibility)}
-                  disabled={!canOperate || busy !== null}
+                  disabled={busy !== null}
                   className="w-full cursor-pointer rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none disabled:opacity-60"
                 >
                   {actor.canPublish ? (
@@ -552,17 +574,19 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-xs font-semibold text-admin-on-surface-variant sm:col-span-2">
-                শিরোনাম (ঐচ্ছিক)
-                <input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  maxLength={200}
-                  placeholder="যেমন: দাখিল সিলেবাস ২০২৬"
-                  disabled={!canOperate || busy !== null}
-                  className="w-full rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-sm text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none disabled:opacity-60"
-                />
-              </label>
+              {!useImageKitForUpload ? (
+                <label className="flex flex-col gap-1 text-xs font-semibold text-admin-on-surface-variant sm:col-span-2">
+                  শিরোনাম (ঐচ্ছিক)
+                  <input
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    maxLength={200}
+                    placeholder="যেমন: দাখিল সিলেবাস ২০২৬"
+                    disabled={busy !== null}
+                    className="w-full rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-sm text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none disabled:opacity-60"
+                  />
+                </label>
+              ) : null}
 
               <label className="flex flex-col gap-1 text-xs font-semibold text-admin-on-surface-variant sm:col-span-2">
                 ফাইল
@@ -571,7 +595,7 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                   type="file"
                   accept={uploadCategory ? acceptFor(uploadCategory) : DOCUMENT_ACCEPT}
                   required
-                  disabled={!canOperate || busy !== null}
+                  disabled={!canUpload || busy !== null}
                   className="w-full cursor-pointer rounded-lg border border-dashed border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs text-admin-on-surface-variant file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-admin-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-admin-on-primary disabled:opacity-60"
                 />
               </label>
@@ -579,7 +603,7 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 <button
                   type="submit"
-                  disabled={!canOperate || busy !== null || !uploadCategory}
+                  disabled={!canUpload || busy !== null || !uploadCategory}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-admin-primary px-4 py-2 text-xs font-semibold text-admin-on-primary shadow-sm transition-colors hover:bg-admin-primary-container disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busy === "upload" ? (
@@ -601,11 +625,15 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                     </span>
                   ) : null}
                 <span className="text-label-md text-admin-outline">
-                  {connection.configured
-                    ? connected
-                      ? "সার্ভারে ফাইল টাইপ, সাইজ ও অনুমতি যাচাই হবে।"
-                      : "আপলোডের আগে Google Drive সংযুক্ত করুন।"
-                    : "OAuth কনফিগার না হলে আপলোড বন্ধ থাকে।"}
+                  {useImageKitForUpload
+                    ? imageKitConfigured
+                      ? "ImageKit-এ পাবলিক ছবি আপলোড হবে।"
+                      : `ImageKit কনফিগার করতে হবে: ${(initial.imageKit?.missing ?? []).join(", ")}।`
+                    : connection.configured
+                      ? connected
+                        ? "Google Drive-এ ফাইলের ধরন, আকার ও অনুমতি যাচাই হবে।"
+                        : "এই ফাইলের জন্য Google Drive সংযুক্ত করুন।"
+                      : "Google Drive কনফিগার না হলে এই ফাইল আপলোড বন্ধ থাকবে।"}
                 </span>
               </div>
             </form>
@@ -686,242 +714,24 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
         </div>
       </div>
 
-      {/* File list */}
-      <section className="rounded-xl border border-admin-outline-variant bg-admin-surface-container-lowest shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-admin-outline-variant/60 p-space-md lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="font-display text-headline-sm text-admin-primary">
-              {mode === "admin" ? "ম্যানেজড ফাইল" : "আমার ফাইল"}
-            </h2>
-            <p className="text-label-md text-admin-outline">
-              {toBnDigits(visibleFiles.length)}টি ফাইল দেখানো হচ্ছে
-              {mode === "teacher" ? " (শুধু আপনার নিজের আপলোড)" : ""}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-admin-outline" aria-hidden />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="ফাইলের নাম খুঁজুন"
-                aria-label="ফাইল খুঁজুন"
-                className="w-full rounded-lg border border-admin-outline-variant bg-admin-surface-container-low py-2 pr-3 pl-8 text-xs text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none sm:w-52"
-              />
-            </label>
-            <select
-              value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value as DriveCategoryId | "all")}
-              aria-label="ক্যাটাগরি ফিল্টার"
-              className="cursor-pointer rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none"
-            >
-              <option value="all">সব ক্যাটাগরি</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.label.bn}
-                </option>
-              ))}
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as "all" | "published" | "draft")}
-              aria-label="প্রকাশনা ফিল্টার"
-              className="cursor-pointer rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none"
-            >
-              <option value="all">সব অবস্থা</option>
-              <option value="published">প্রকাশিত</option>
-              <option value="draft">খসড়া</option>
-            </select>
-          </div>
-        </div>
-
-        {files.length > 0 ? (
-          <div
-            className="flex flex-wrap gap-1.5 border-b border-admin-outline-variant/60 px-3 py-2.5"
-            aria-label="ম্যানেজড ফোল্ডার"
-          >
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("all")}
-              className={`rounded-full px-2.5 py-1 text-label-md font-semibold transition-colors ${
-                categoryFilter === "all"
-                  ? "bg-admin-primary text-admin-on-primary"
-                  : "bg-admin-surface-container-low text-admin-on-surface-variant hover:bg-admin-surface-container"
-              }`}
-            >
-              সব ফাইল ({toBnDigits(files.length)})
-            </button>
-            {categories.map((category) => {
-              const count = files.filter((file) => file.category === category.id).length
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  title={`${connection.rootFolderName} / ${category.path.join(" / ")}`}
-                  onClick={() => setCategoryFilter(category.id)}
-                  className={`rounded-full px-2.5 py-1 text-label-md font-semibold transition-colors ${
-                    categoryFilter === category.id
-                      ? "bg-admin-primary text-admin-on-primary"
-                      : "bg-admin-surface-container-low text-admin-on-surface-variant hover:bg-admin-surface-container"
-                  }`}
-                >
-                  {category.label.bn} ({toBnDigits(count)})
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
-
-        {visibleFiles.length === 0 ? (
-          <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
-            <HardDrive className="h-8 w-8 text-admin-outline/60" aria-hidden />
-            <p className="text-body-sm font-semibold text-admin-on-surface">কোনো ফাইল পাওয়া যায়নি</p>
-            <p className="text-label-md text-admin-outline">
-              {files.length === 0 ? "প্রথম ফাইল আপলোড করলে এখানে দেখা যাবে।" : "ফিল্টার পরিবর্তন করে আবার চেষ্টা করুন।"}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] border-collapse text-left">
-              <thead>
-                <tr className="bg-admin-surface-container-low text-label-sm tracking-wide text-admin-outline uppercase">
-                  <th className="px-3 py-2 font-semibold">ফাইল</th>
-                  <th className="px-3 py-2 font-semibold">ক্যাটাগরি</th>
-                  <th className="px-3 py-2 font-semibold">আকার</th>
-                  <th className="px-3 py-2 font-semibold">আপলোড</th>
-                  <th className="px-3 py-2 font-semibold">অবস্থা</th>
-                  <th className="px-3 py-2 text-right font-semibold">কার্যক্রম</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-outline-variant/40">
-                {visibleFiles.map((file) => (
-                  <tr key={file.id} className="align-top hover:bg-admin-surface-container-low/40">
-                    <td className="px-3 py-2.5">
-                      <div className="flex items-start gap-2">
-                        <FileGlyph mimeType={file.mimeType} />
-                        <div className="min-w-0">
-                          <p className="max-w-[280px] truncate text-body-sm font-semibold text-admin-on-surface">
-                            {file.title}
-                          </p>
-                          <p className="max-w-[280px] truncate text-label-sm text-admin-outline">
-                            {file.name} · {file.mimeType}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-label-md text-admin-on-surface-variant">
-                      {DRIVE_CATEGORIES[file.category].label.bn}
-                    </td>
-                    <td className="px-3 py-2.5 text-label-md tabular-nums text-admin-on-surface-variant">
-                      {formatFileSize(file.size)}
-                    </td>
-                    <td className="px-3 py-2.5 text-label-md text-admin-on-surface-variant">
-                      {formatBnDate(file.uploadedAt)}
-                      <span className="block text-label-sm text-admin-outline">{file.ownerName}</span>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-col items-start gap-1">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-label-sm font-semibold ${
-                            file.publicationStatus === "published"
-                              ? "bg-admin-secondary-container text-admin-on-secondary-container"
-                              : "bg-admin-surface-container text-admin-outline"
-                          }`}
-                        >
-                          {file.publicationStatus === "published" ? "প্রকাশিত" : "খসড়া"}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-label-sm text-admin-outline">
-                          {file.visibility === "public" ? (
-                            <Eye className="h-3 w-3" aria-hidden />
-                          ) : (
-                            <Lock className="h-3 w-3" aria-hidden />
-                          )}
-                          {file.visibility === "public"
-                            ? "পাবলিক"
-                            : file.visibility === "private"
-                              ? "ব্যক্তিগত"
-                              : "প্রাতিষ্ঠানিক"}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-wrap items-center justify-end gap-1">
-                        <IconAction label="প্রিভিউ" onClick={() => setPreview(file)}>
-                          <Eye className="h-3.5 w-3.5" aria-hidden />
-                        </IconAction>
-                        <IconAction label="ডাউনলোড" href={`/api/drive/files/${file.id}/content?download=1`}>
-                          <Download className="h-3.5 w-3.5" aria-hidden />
-                        </IconAction>
-                        <IconAction
-                          label="শেয়ারিং লিংক কপি"
-                          onClick={() => copyLink(file)}
-                          disabled={file.publicationStatus !== "published"}
-                        >
-                          <Copy className="h-3.5 w-3.5" aria-hidden />
-                        </IconAction>
-                        {file.sharingUrl ? (
-                          <IconAction label="Google Drive-এ খুলুন" href={file.sharingUrl} external>
-                            <Link2 className="h-3.5 w-3.5" aria-hidden />
-                          </IconAction>
-                        ) : null}
-                        {actor.canPublish ? (
-                          <IconAction
-                            label={file.publicationStatus === "published" ? "প্রকাশ বাতিল" : "প্রকাশ করুন"}
-                            onClick={() => handlePublish(file)}
-                            disabled={busy !== null}
-                          >
-                            {busy === `publish:${file.id}` ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                            ) : file.publicationStatus === "published" ? (
-                              <Lock className="h-3.5 w-3.5" aria-hidden />
-                            ) : (
-                              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-                            )}
-                          </IconAction>
-                        ) : null}
-                        {canMutate(file) ? (
-                          <>
-                            <IconAction
-                              label="শিরোনাম পরিবর্তন"
-                              onClick={() => handleEditTitle(file)}
-                              disabled={busy !== null}
-                            >
-                              {busy === `title:${file.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                              ) : (
-                                <Pencil className="h-3.5 w-3.5" aria-hidden />
-                              )}
-                            </IconAction>
-                            <IconAction
-                              label="ফাইল প্রতিস্থাপন"
-                              onClick={() => setReplaceTarget(file)}
-                              disabled={busy !== null}
-                            >
-                              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                            </IconAction>
-                            <IconAction
-                              label="ফাইল মুছুন"
-                              onClick={() => handleDelete(file)}
-                              disabled={busy !== null}
-                              danger
-                            >
-                              {busy === `delete:${file.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                              )}
-                            </IconAction>
-                          </>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <MediaTable
+        mode={mode}
+        files={files}
+        imageKitFiles={initial.imageKit?.files ?? []}
+        categories={categories}
+        actorId={actor.id}
+        isSuperAdmin={actor.isSuperAdmin}
+        canPublish={actor.canPublish}
+        busy={busy}
+        onPreview={(file) => setPreview(file)}
+        onCopyDriveLink={(file) => void copyLink(file)}
+        onCopyImageKitLink={(asset) => void copyImageKitLink(asset)}
+        onPublish={(file) => void handlePublish(file)}
+        onEditTitle={(file) => void handleEditTitle(file)}
+        onReplace={(file) => setReplaceTarget(file)}
+        onDeleteDrive={(file) => void handleDelete(file)}
+        onDeleteImageKit={handleImageKitDelete}
+      />
 
       <AlertDialog
         open={dialog !== null}
@@ -932,7 +742,7 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogMedia>
-              {dialog?.kind === "delete" || dialog?.kind === "disconnect" ? (
+              {dialog?.kind === "delete" || dialog?.kind === "imagekit-delete" || dialog?.kind === "disconnect" ? (
                 <AlertTriangle className="text-admin-error" aria-hidden />
               ) : dialog?.kind === "publish" ? (
                 <ShieldCheck className="text-admin-primary" aria-hidden />
@@ -947,6 +757,8 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                   ? "ফাইল প্রকাশ করবেন?"
                   : dialog?.kind === "delete"
                     ? "ফাইল মুছে ফেলবেন?"
+                    : dialog?.kind === "imagekit-delete"
+                      ? "ImageKit ছবি মুছে ফেলবেন?"
                     : "Google Drive সংযোগ বিচ্ছিন্ন করবেন?"}
             </AlertDialogTitle>
             {dialog?.kind === "edit-title" ? (
@@ -959,7 +771,9 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                   ? "পাবলিশ করলে ফাইলটি পাবলিক ওয়েবসাইটে সেবা করা হবে। Google Drive-এর ব্যক্তিগত শেয়ারিং অনুমতি পরিবর্তন হবে না।"
                   : dialog?.kind === "delete"
                     ? `“${dialog.file.title}” স্থায়ীভাবে Google Drive ও মেটাডেটা থেকে মুছে যাবে।`
-                    : "সংযোগ বিচ্ছিন্ন করলে আপলোড ও প্রিভিউ বন্ধ হবে। সংরক্ষিত মেটাডেটা থাকবে।"}
+                    : dialog?.kind === "imagekit-delete"
+                      ? `“${dialog.asset.name}” ImageKit এবং মিডিয়া মেটাডেটা থেকে মুছে যাবে। এই URL ব্যবহার করা প্রোফাইল বা কনটেন্টে ছবিটি আর দেখা যাবে না।`
+                      : "সংযোগ বিচ্ছিন্ন করলে আপলোড ও প্রিভিউ বন্ধ হবে। সংরক্ষিত মেটাডেটা থাকবে।"}
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>
@@ -981,11 +795,12 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                 if (dialog?.kind === "edit-title") void submitTitleEdit()
                 else if (dialog?.kind === "publish") void submitPublication(dialog.file, true)
                 else if (dialog?.kind === "delete") void submitDelete(dialog.file)
+                else if (dialog?.kind === "imagekit-delete") void submitImageKitDelete(dialog.asset)
                 else if (dialog?.kind === "disconnect") void submitDisconnect()
               }}
               disabled={busy !== null}
               className={
-                dialog?.kind === "delete" || dialog?.kind === "disconnect"
+                dialog?.kind === "delete" || dialog?.kind === "imagekit-delete" || dialog?.kind === "disconnect"
                   ? "bg-admin-error text-white hover:bg-admin-error/90"
                   : ""
               }
@@ -996,6 +811,8 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                   ? "প্রকাশ করুন"
                   : dialog?.kind === "delete"
                     ? "মুছে ফেলুন"
+                    : dialog?.kind === "imagekit-delete"
+                      ? "ImageKit থেকে মুছুন"
                     : "বিচ্ছিন্ন করুন"}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1117,46 +934,5 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
         </div>
       ) : null}
     </div>
-  )
-}
-
-function IconAction({
-  label,
-  children,
-  onClick,
-  href,
-  external,
-  disabled,
-  danger,
-}: {
-  label: string
-  children: React.ReactNode
-  onClick?: () => void
-  href?: string
-  external?: boolean
-  disabled?: boolean
-  danger?: boolean
-}) {
-  const className = `inline-flex h-7 w-7 items-center justify-center rounded-md border border-admin-outline-variant bg-admin-surface-container-lowest transition-colors hover:bg-admin-surface-container-low disabled:opacity-50 ${
-    danger ? "text-admin-error" : "text-admin-on-surface-variant"
-  }`
-  if (href) {
-    return (
-      <a
-        href={href}
-        title={label}
-        aria-label={label}
-        target={external ? "_blank" : undefined}
-        rel={external ? "noopener noreferrer" : undefined}
-        className={className}
-      >
-        {children}
-      </a>
-    )
-  }
-  return (
-    <button type="button" title={label} aria-label={label} onClick={onClick} disabled={disabled} className={className}>
-      {children}
-    </button>
   )
 }

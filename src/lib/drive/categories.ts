@@ -146,7 +146,7 @@ export type DriveFileRecord = {
   ownerKind: "admin" | "teacher"
   visibility: DriveVisibility
   publicationStatus: DrivePublicationStatus
-  /** Google Drive webViewLink. Only shared publicly when published. */
+  /** Provider URL; public URLs are set only for explicitly published files. */
   sharingUrl: string | null
   webContentLink: string | null
   thumbnailLink: string | null
@@ -220,7 +220,7 @@ export const DRIVE_MAX_UPLOAD_MB_DEFAULT = 20
 
 /** MIME types accepted by the integration (by category kind). */
 export const DRIVE_ALLOWED_MIME: Record<DriveCategory["kind"], readonly string[]> = {
-  image: ["image/jpeg", "image/png", "image/webp"],
+  image: ["image/jpeg", "image/png", "image/webp", "image/gif"],
   document: [
     "application/pdf",
     "application/msword",
@@ -234,6 +234,7 @@ export const DRIVE_ALLOWED_MIME: Record<DriveCategory["kind"], readonly string[]
     "image/jpeg",
     "image/png",
     "image/webp",
+    "image/gif",
   ],
   any: [
     "application/pdf",
@@ -248,6 +249,7 @@ export const DRIVE_ALLOWED_MIME: Record<DriveCategory["kind"], readonly string[]
     "image/jpeg",
     "image/png",
     "image/webp",
+    "image/gif",
   ],
 }
 
@@ -257,6 +259,7 @@ export const DRIVE_EXTENSION_MIME: Record<string, string> = {
   jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  gif: "image/gif",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel",
@@ -272,7 +275,26 @@ export const NOTICE_ATTACHMENT_MIME_TYPES = [
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/gif",
 ] as const
+
+export function drivePublicFileUrl(
+  fileId: string,
+  mimeType: string,
+  download = false
+): string {
+  const encodedId = encodeURIComponent(fileId)
+  if (download) {
+    return `https://drive.google.com/uc?export=download&id=${encodedId}`
+  }
+  if (mimeType === "application/pdf") {
+    return `https://drive.google.com/file/d/${encodedId}/preview`
+  }
+  if (mimeType.startsWith("image/")) {
+    return `https://drive.google.com/uc?export=view&id=${encodedId}`
+  }
+  return `https://drive.google.com/file/d/${encodedId}/view`
+}
 
 export function formatFileSize(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes) || bytes < 0) return "—"

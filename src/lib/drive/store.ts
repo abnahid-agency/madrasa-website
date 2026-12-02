@@ -421,7 +421,7 @@ export async function findDriveFileByDriveId(driveFileId: string): Promise<Drive
 
 export async function listPublicDriveFileRecords(): Promise<DriveFileRecord[]> {
   return (await readDriveStore()).files
-    .filter((file) => file.visibility === "public" && file.publicationStatus === "published" && Boolean(file.sharingUrl))
+    .filter((file) => file.visibility === "public" && file.publicationStatus === "published")
     .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
 }
 

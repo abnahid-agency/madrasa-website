@@ -15,8 +15,8 @@ Audit scope: the checked-out source and current working tree on 2026-11-27. The 
 
 ## B. Partially Completed
 
-- [~] **Teachers and subjects:** `Teacher` and `Subject` records have Prisma-backed admin and public reads, create/update/delete actions, filters, and public visibility checks. Create retries now use a stable form ID and email-account conflicts are handled inline. Teacher profile images use Google Drive. No create/edit CRUD or upload write test was run.
-- [~] **Google Drive media:** file metadata and audit records have Prisma models; the integration includes authenticated API routes, category/ownership checks, upload size/type/signature validation, and publication controls. Real OAuth, storage upload, replacement, and public delivery were not exercised.
+- [~] **Teachers and subjects:** `Teacher` and `Subject` records have Prisma-backed admin and public reads, create/update/delete actions, filters, and public visibility checks. Create retries now use a stable form ID and email-account conflicts are handled inline. New public profile photos use ImageKit; existing Drive-backed photos remain supported. No create/edit CRUD or live upload write test was run.
+- [~] **Media providers:** public image categories use ImageKit with database-backed metadata and authenticated upload/delete routes; Drive remains for documents and institutional/private files. Live provider upload, OAuth, replacement, and public delivery were not exercised.
 - [~] **Events, posts, albums, donations:** admin actions and public pages share `src/lib/content-store.ts`, which writes a local `.data/madrasa-content.json` file and initializes it from static seed data. This is not PostgreSQL and is unsuitable as a multi-instance/serverless source of truth.
 - [~] **Notices:** the admin list and CRUD operate on a process-memory mock store. Public notice pages use Google Drive records when present but fall back to static notice data. Admin edits do not persist or propagate to the public site.
 - [~] **Public downloads/results:** published Drive documents are retrieved dynamically, but downloads include hardcoded “uploading soon” catalogue entries and results are document links rather than a structured results system. No privacy review of uploaded result documents was possible.
@@ -42,8 +42,8 @@ Audit scope: the checked-out source and current working tree on 2026-11-27. The 
 | Notices | Present; mock service | In-memory service; no persistent API | No notice model | Static notices, with Drive document fallback | **Incomplete**; admin changes are not durable or shared |
 | Events | Single-record editor; no photo manager | Server action writes local JSON | No event model | Local JSON plus seeded/static content | **Partial**; not DB-backed; no complete CRUD/gallery workflow |
 | Gallery | Posts/gallery editor and public gallery | Local JSON/static photo data | No album/photo model | Static and local JSON albums | **Incomplete**; no event-linked upload manager |
-| Teachers/staff | Admin list, editor, filters, delete; pending/error state | Permission-checked server actions with stable create ID and email-conflict handling | `Teacher`, `Subject`, `TeacherSubject` | Published active teacher query | **Partially integrated**; live create/edit CRUD and upload tests pending |
-| Downloads/media | Drive media library; sidebar download destination disabled | `/api/drive/*` and Drive service | `DriveFile`, folder, connection, audit | Published Drive documents plus placeholder catalogue | **Partial**; external integration not tested |
+| Teachers/staff | Admin list, editor, filters, delete; pending/error state | Permission-checked server actions; ImageKit direct profile-image upload | `Teacher`, `Subject`, `TeacherSubject`, `ImageKitAsset` | Published active teacher query; ImageKit URLs are public | **Partially integrated**; migration and live upload tests pending |
+| Downloads/media | Drive media library plus ImageKit public-image panel; sidebar download destination disabled | `/api/drive/*`, `/api/imagekit/*`, and provider services | `DriveFile`, `ImageKitAsset`, folder, connection, audit | Published Drive documents; public images use ImageKit | **Partial**; migration and external integrations not tested |
 | Results/exams/students | Results/exam/student menu items disabled | No structured results CRUD | No student/exam/result models | Published Drive files only | **Incomplete**; document publication is not a student-results system |
 | Categories | Drive category filters/select | Static category definitions | No category CRUD/assignment models | Category labels on published files | **Partial**; no editable/reorderable CMS categories |
 | Enquiries/contact | Contact information only; no enquiry inbox | No enquiry submission endpoint identified | No enquiry model | Static contact details | **Incomplete** |
@@ -64,11 +64,11 @@ Database connectivity and CRUD were not tested: this audit did not run database 
 
 ## F. Gallery and Upload System
 
-- **Storage provider:** Google Drive, accessed by the Drive service; PostgreSQL stores file metadata and audit/connection information.
-- **Verified in code:** Drive API routes authenticate actors, enforce category and ownership rules, validate uploads (including extension/MIME/signature and size), and expose published documents. Teacher-photo processing also resizes images before upload.
+- **Storage providers:** ImageKit is used for explicitly public image categories; Google Drive remains for documents and institutional/private files. PostgreSQL stores ImageKit asset metadata and Drive metadata/audit/connection information.
+- **Verified in code:** Drive API routes authenticate actors, enforce category and ownership rules, validate uploads (including extension/MIME/signature and size), and expose published documents. ImageKit upload authorization, metadata verification, and ownership checks are implemented for public image categories.
 - **Not implemented:** no event-photo upload section, album/photo metadata relationship, multi-image event upload, caption/alt-text editor, ordering, or persisted event-gallery join.
 - **Public rendering:** event gallery photos currently come from seeded/static/local content, not PostgreSQL-linked Drive metadata.
-- **Testing:** no real upload, replacement, invalid-file, permission, or public-delivery test was performed; Google OAuth/Drive credentials and an authorized test account are required.
+- **Testing:** no real upload, replacement, invalid-file, permission, or public-delivery test was performed; ImageKit credentials and an authorized test account are required.
 
 ## G. UI/UX Improvements
 
@@ -103,6 +103,7 @@ Database connectivity and CRUD were not tested: this audit did not run database 
 
 - [ ] Apply the Next.js security upgrade, review the dependency/lockfile changes, rerun lint/typecheck/build, and smoke-test critical routes.
 - [ ] Set and verify production `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_SITE_URL`, Drive OAuth/client/redirect settings, Drive token encryption key, and email delivery settings in the deployment platform.
+- [ ] Configure ImageKit production keys and endpoint, review the additive migration, and test public image delivery with a dedicated production-safe test image.
 - [ ] Replace development seed identities/passwords with approved credentials; do not commit secrets.
 - [ ] Review additive migration SQL, verify backups/restore, confirm target database, then apply migrations only with explicit production approval.
 - [ ] Complete Google Drive OAuth, folder permissions, upload/replacement/public-delivery tests, and disaster-recovery checks.

@@ -27,6 +27,7 @@ export type NoticeAttachment = {
   sizeLabel: string
   mimeType?: string
   contentUrl?: string
+  downloadUrl?: string
   available?: boolean
 }
 

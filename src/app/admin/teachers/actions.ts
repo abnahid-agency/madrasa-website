@@ -58,7 +58,9 @@ export async function deleteTeacherAction(formData: FormData) {
   if (!id) throw new Error("শিক্ষক আইডি প্রয়োজন।")
   const teacher = await prisma.teacher.findUnique({ where: { id } })
   if (!teacher) throw new Error("শিক্ষক পাওয়া যায়নি।")
-  if (teacher.photoKey) {
+  if (teacher.photoKey && teacher.photoProvider === "imagekit") {
+    await removeTeacherPhoto(id)
+  } else if (teacher.photoKey) {
     try {
       await removeTeacherPhoto(id)
     } catch {

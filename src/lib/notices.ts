@@ -2,14 +2,22 @@ import "server-only"
 
 import { randomUUID } from "node:crypto"
 import { connection } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { formatFileSize, NOTICE_ATTACHMENT_MIME_TYPES } from "@/lib/drive/categories"
+import {
+  drivePublicFileUrl,
+  formatFileSize,
+  NOTICE_ATTACHMENT_MIME_TYPES,
+} from "@/lib/drive/categories"
+import { getDriveActor } from "@/lib/drive/auth"
+import { setNoticeAttachmentPublic } from "@/lib/drive/service"
 import { sanitizeNoticeBody } from "@/lib/notice-content"
 import type { Notice, NoticeInput, NoticeLanguage, NoticeStatus } from "./mock-data/types"
 
 const categories = new Set(["academic", "hifz", "admin", "exam", "parents", "sports"])
 const statuses = new Set<NoticeStatus>(["draft", "scheduled", "published", "archived"])
 const languages = new Set<NoticeLanguage>(["bn", "en", "both"])
+export const NOTICE_PAGE_SIZE = 10
 
 function toNotice(record: {
   id: string
@@ -30,14 +38,16 @@ function toNotice(record: {
   attachmentFileId: string | null
   attachmentFile: {
     id: string
+    driveFileId: string
     name: string
     mimeType: string
     size: number | null
+    visibility: string
     deletedAt: Date | null
   } | null
   views: number
   author: string
-}): Notice {
+}, publicAttachmentUrl = false): Notice {
   if (
     !categories.has(record.category) ||
     !statuses.has(record.status as NoticeStatus) ||
@@ -54,8 +64,17 @@ function toNotice(record: {
           ? formatFileSize(record.attachmentFile.size)
           : record.attachmentSize ?? "—",
         mimeType: record.attachmentFile?.mimeType,
-        contentUrl: `/api/drive/files/${encodeURIComponent(record.attachmentFileId)}/content`,
-        available: Boolean(record.attachmentFile && !record.attachmentFile.deletedAt),
+        contentUrl:
+          publicAttachmentUrl
+            ? record.attachmentFile && record.attachmentFile.visibility !== "private"
+              ? drivePublicFileUrl(record.attachmentFile.driveFileId, record.attachmentFile.mimeType)
+              : undefined
+            : `/api/drive/files/${encodeURIComponent(record.attachmentFileId)}/content`,
+        available: Boolean(
+          record.attachmentFile &&
+            !record.attachmentFile.deletedAt &&
+            (!publicAttachmentUrl || record.attachmentFile.visibility !== "private")
+        ),
       }
     : record.attachmentName
       ? {
@@ -147,9 +166,15 @@ async function prepareInput(input: NoticeInput) {
       deletedAt: null,
       mimeType: { in: [...NOTICE_ATTACHMENT_MIME_TYPES] },
     },
-    select: { name: true, size: true },
+    select: { name: true, size: true, visibility: true },
   })
   if (!file) throw new Error("নির্বাচিত ফাইলটি নোটিশ মিডিয়া লাইব্রেরিতে পাওয়া যায়নি।")
+  if (
+    file.visibility === "private" &&
+    statusHasPublicAttachment(data.status)
+  ) {
+    throw new Error("Private files cannot be attached to a public notice.")
+  }
 
   return {
     ...data,
@@ -158,30 +183,135 @@ async function prepareInput(input: NoticeInput) {
   }
 }
 
-const noticeInclude = { attachmentFile: true } as const
+function statusHasPublicAttachment(status: NoticeStatus): boolean {
+  return status === "published" || status === "scheduled"
+}
+
+async function syncNoticeAttachmentPermissions(
+  fileIds: Array<string | null | undefined>,
+  publish: boolean
+): Promise<void> {
+  const ids = [...new Set(fileIds.filter((id): id is string => Boolean(id)))]
+  if (!ids.length) return
+  const actor = await getDriveActor()
+  if (!actor) throw new Error("Please sign in to manage notice attachments.")
+  for (const id of ids) await setNoticeAttachmentPublic(actor, id, publish)
+}
+
+async function removeUnusedNoticeAttachmentPermissions(
+  fileIds: Array<string | null | undefined>,
+  excludingNoticeIds: string[] = []
+): Promise<string[]> {
+  const ids = [...new Set(fileIds.filter((id): id is string => Boolean(id)))]
+  if (!ids.length) return []
+  const remaining = await prisma.notice.findMany({
+    where: {
+      attachmentFileId: { in: ids },
+      status: { in: ["published", "scheduled"] },
+      ...(excludingNoticeIds.length ? { id: { notIn: excludingNoticeIds } } : {}),
+    },
+    select: { attachmentFileId: true },
+  })
+  const stillPublished = new Set(
+    remaining.flatMap((notice) => (notice.attachmentFileId ? [notice.attachmentFileId] : []))
+  )
+  const candidates = ids.filter((id) => !stillPublished.has(id))
+  const files = await prisma.driveFile.findMany({
+    where: { id: { in: candidates } },
+    select: {
+      id: true,
+      publicPermissionId: true,
+      visibility: true,
+      publicationStatus: true,
+    },
+  })
+  const revokeIds = files
+    .filter(
+      (file) =>
+        Boolean(file.publicPermissionId) &&
+        !(file.visibility === "public" && file.publicationStatus === "published")
+    )
+    .map((file) => file.id)
+  await syncNoticeAttachmentPermissions(revokeIds, false)
+  return revokeIds
+}
+
+async function restoreNoticeAttachmentPermissions(fileIds: string[]): Promise<void> {
+  await syncNoticeAttachmentPermissions(fileIds, true)
+}
+
+async function publishNoticeAttachmentsIfNeeded(
+  status: NoticeStatus,
+  fileIds: Array<string | null | undefined>
+): Promise<void> {
+  if (statusHasPublicAttachment(status)) {
+    await syncNoticeAttachmentPermissions(fileIds, true)
+  }
+}
+
+const noticeInclude = { attachmentFile: true } satisfies Prisma.NoticeInclude
+
+function publishedNoticeWhere(now: Date) {
+  return {
+    OR: [
+      {
+        status: "published",
+        OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+      },
+      { status: "scheduled", publishedAt: { lte: now } },
+    ],
+  }
+}
+
+const publishedNoticeOrder: Prisma.NoticeOrderByWithRelationInput[] = [
+  { pinned: "desc" },
+  { publishedAt: { sort: "desc", nulls: "last" } },
+  { createdAt: "desc" },
+  { id: "desc" },
+]
 
 export async function listPublishedNotices(limit?: number): Promise<Notice[]> {
   await connection()
   const now = new Date()
   const records = await prisma.notice.findMany({
-    where: {
-      OR: [
-        {
-          status: "published",
-          OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
-        },
-        { status: "scheduled", publishedAt: { lte: now } },
-      ],
-    },
-    orderBy: [
-      { publishedAt: { sort: "desc", nulls: "last" } },
-      { createdAt: "desc" },
-      { pinned: "desc" },
-    ],
+    where: publishedNoticeWhere(now),
+    orderBy: publishedNoticeOrder,
     include: noticeInclude,
     ...(limit === undefined ? {} : { take: limit }),
   })
-  return records.map(toNotice)
+  return records.map((record) => toNotice(record, true))
+}
+
+export async function listPublishedNoticesPage(
+  requestedPage: number,
+  pageSize = NOTICE_PAGE_SIZE
+): Promise<{ notices: Notice[]; total: number; page: number; pageCount: number }> {
+  if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) {
+    throw new RangeError("Page must be a positive safe integer.")
+  }
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1) {
+    throw new RangeError("Page size must be a positive safe integer.")
+  }
+
+  await connection()
+  const where = publishedNoticeWhere(new Date())
+  const total = await prisma.notice.count({ where })
+  const pageCount = Math.ceil(total / pageSize)
+  const page = Math.min(requestedPage, Math.max(pageCount, 1))
+  const records = await prisma.notice.findMany({
+    where,
+    orderBy: publishedNoticeOrder,
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: noticeInclude,
+  })
+
+  return {
+    notices: records.map((record) => toNotice(record, true)),
+    total,
+    page,
+    pageCount,
+  }
 }
 
 export async function countDraftNotices(): Promise<number> {
@@ -194,41 +324,109 @@ export const noticeService = {
       orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
       include: noticeInclude,
     })
-    return records.map(toNotice)
+    return records.map((record) => toNotice(record))
   },
 
   async create(input: NoticeInput, author = "অফিস (প্রশাসন)"): Promise<Notice> {
-    const record = await prisma.notice.create({
-      data: { id: randomUUID(), ...(await prepareInput(input)), author },
-      include: noticeInclude,
-    })
-    return toNotice(record)
+    const data = await prepareInput(input)
+    const shouldPublishAttachment =
+      statusHasPublicAttachment(data.status) && Boolean(data.attachmentFileId)
+    await publishNoticeAttachmentsIfNeeded(data.status, [data.attachmentFileId])
+    try {
+      const record = await prisma.notice.create({
+        data: { id: randomUUID(), ...data, author },
+        include: noticeInclude,
+      })
+      return toNotice(record)
+    } catch (error) {
+      if (shouldPublishAttachment) {
+        await removeUnusedNoticeAttachmentPermissions([data.attachmentFileId])
+      }
+      throw error
+    }
   },
 
   async update(id: string, input: NoticeInput): Promise<Notice | null> {
     const data = await prepareInput(input)
-    const result = await prisma.notice.updateMany({ where: { id }, data })
-    if (result.count === 0) return null
-    const record = await prisma.notice.findUniqueOrThrow({
+    const previous = await prisma.notice.findUnique({
       where: { id },
-      include: noticeInclude,
+      select: { attachmentFileId: true },
     })
-    return toNotice(record)
+    if (!previous) return null
+    const shouldPublishAttachment =
+      statusHasPublicAttachment(data.status) && Boolean(data.attachmentFileId)
+    await publishNoticeAttachmentsIfNeeded(data.status, [data.attachmentFileId])
+    let revoked: string[] = []
+    try {
+      const oldAttachmentWillBeHidden =
+        previous.attachmentFileId &&
+        (previous.attachmentFileId !== data.attachmentFileId ||
+          !statusHasPublicAttachment(data.status))
+      if (oldAttachmentWillBeHidden) {
+        revoked = await removeUnusedNoticeAttachmentPermissions(
+          [previous.attachmentFileId],
+          [id]
+        )
+      }
+      const result = await prisma.notice.updateMany({ where: { id }, data })
+      if (result.count === 0) throw new Error("Notice disappeared during update.")
+      const record = await prisma.notice.findUniqueOrThrow({
+        where: { id },
+        include: noticeInclude,
+      })
+      return toNotice(record)
+    } catch (error) {
+      await restoreNoticeAttachmentPermissions(revoked)
+      if (shouldPublishAttachment) {
+        await removeUnusedNoticeAttachmentPermissions([data.attachmentFileId])
+      }
+      throw error
+    }
   },
 
   async remove(ids: string[]): Promise<void> {
-    await prisma.notice.deleteMany({ where: { id: { in: ids } } })
+    const records = await prisma.notice.findMany({
+      where: { id: { in: ids } },
+      select: { attachmentFileId: true },
+    })
+    const revoked = await removeUnusedNoticeAttachmentPermissions(
+      records.map((record) => record.attachmentFileId),
+      ids
+    )
+    try {
+      await prisma.notice.deleteMany({ where: { id: { in: ids } } })
+    } catch (error) {
+      await restoreNoticeAttachmentPermissions(revoked)
+      throw error
+    }
   },
 
   async setStatus(ids: string[], status: NoticeStatus): Promise<void> {
     if (!statuses.has(status)) throw new Error("নোটিশের স্ট্যাটাস সঠিক নয়।")
-    await prisma.notice.updateMany({
+    const records = await prisma.notice.findMany({
       where: { id: { in: ids } },
-      data: {
-        status,
-        ...(status === "published" ? { publishedAt: new Date() } : {}),
-      },
+      select: { attachmentFileId: true, status: true },
     })
+    const fileIds = records.map((record) => record.attachmentFileId)
+    const shouldPublish = statusHasPublicAttachment(status)
+    await publishNoticeAttachmentsIfNeeded(status, fileIds)
+    let revoked: string[] = []
+    try {
+      if (!shouldPublish) {
+        revoked = await removeUnusedNoticeAttachmentPermissions(fileIds, ids)
+      }
+      await prisma.notice.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          status,
+          ...(status === "published" ? { publishedAt: new Date() } : {}),
+        },
+      })
+    } catch (error) {
+      await restoreNoticeAttachmentPermissions(revoked)
+      if (shouldPublish) await removeUnusedNoticeAttachmentPermissions(fileIds)
+      throw error
+    }
   },
 
   async setPinned(ids: string[], pinned: boolean): Promise<void> {

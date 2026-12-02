@@ -57,6 +57,8 @@ function magicMatches(mimeType: string, bytes: Uint8Array): boolean {
       return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
     case "image/webp":
       return asciiAt(bytes, 0, "RIFF") && asciiAt(bytes, 8, "WEBP")
+    case "image/gif":
+      return asciiAt(bytes, 0, "GIF87a") || asciiAt(bytes, 0, "GIF89a")
     case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
     case "application/vnd.openxmlformats-officedocument.presentationml.presentation":

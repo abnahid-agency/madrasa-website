@@ -42,6 +42,12 @@ export function formatBnDate(iso: string): string {
   )}`;
 }
 
+/** Format an ISO date without the year, e.g. "২৪ নভেম্বর". */
+export function formatBnDateWithoutYear(iso: string): string {
+  const formatted = formatBnDate(iso);
+  return formatted.slice(0, formatted.lastIndexOf(","));
+}
+
 /** Short Bengali month name ("ফেব্রু"), used by date badges. */
 export function formatBnMonthShort(iso: string): string {
   const full = BN_MONTHS[new Date(iso).getMonth()];

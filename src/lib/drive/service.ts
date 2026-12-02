@@ -10,6 +10,7 @@ import {
   type DriveFileRecord,
   type DriveStorageQuota,
   type DriveVisibility,
+  drivePublicFileUrl,
   toPublicDriveFile,
 } from "./categories"
 import {
@@ -24,6 +25,7 @@ import {
   buildConnectionRecord,
   buildAuthorizationUrl,
   createFolder,
+  createAnyonePermission,
   deleteDriveFile,
   deletePermission,
   downloadDriveFile,
@@ -34,6 +36,7 @@ import {
   getDriveFileMetadata,
   getDriveStorageQuota,
   listFilePermissions,
+  updatePermission,
   refreshAccessToken,
   requireDriveConfig,
   revokeGoogleToken,
@@ -145,6 +148,20 @@ export async function completeDriveConnection(input: {
     outcome: "success",
     detail: account.email ?? undefined,
   })
+
+  try {
+    await reconcilePublishedFilePermissions()
+  } catch (error) {
+    const message = userMessageOf(error)
+    await updateStoredConnection({
+      lastError: `Connected, but public preview permissions could not be restored: ${message}`,
+    })
+    throw new DriveIntegrationError(
+      "DRIVE_PUBLIC_PERMISSION_SYNC_FAILED",
+      `Google Drive connected, but public preview access could not be restored: ${message}`,
+      502
+    )
+  }
 
   // Create the managed folder tree immediately so the first upload is fast and
   // the admin can see the structure without waiting. A folder failure does not
@@ -429,6 +446,19 @@ async function audit(input: {
   }
 }
 
+async function ensureAnyoneReaderPermission(fileId: string): Promise<string> {
+  const permissions = await listFilePermissions(fileId)
+  const anyone = permissions.find((permission) => permission.type === "anyone")
+  if (!anyone) return createAnyonePermission(fileId)
+  if (anyone.role !== "reader" || anyone.allowFileDiscovery) {
+    await updatePermission(fileId, anyone.id, {
+      role: "reader",
+      allowFileDiscovery: false,
+    })
+  }
+  return anyone.id
+}
+
 export type UploadInput = {
   category: DriveCategoryId
   title?: string
@@ -444,9 +474,24 @@ export async function uploadFile(
 ): Promise<DriveFileRecord> {
   requireDriveConfig()
   assertCategoryAllowed(actor, input.category)
+  if (input.visibility === "public" && !actor.canPublish) {
+    throw new DriveIntegrationError(
+      "PUBLISH_FORBIDDEN",
+      "Only authorized administrators can publish documents publicly.",
+      403
+    )
+  }
 
   const config = getDriveConfig()
   const connection = await getStoredConnection()
+  if (connection?.status === "reauthorization_required" || connection?.status === "revoked") {
+    throw new DriveIntegrationError(
+      "DRIVE_RECONNECT_REQUIRED",
+      "Google Drive authorization is no longer valid. Reconnect Google Drive to upload files.",
+      401,
+      connection.lastError ?? undefined
+    )
+  }
   if (!connection || connection.status !== "connected") throw new DriveNotConnectedError()
 
   const validation = validateDriveFile({
@@ -471,7 +516,9 @@ export async function uploadFile(
   const folderId = await ensureCategoryFolder(input.category)
   const recordId = randomUUID()
 
-  let metadata
+  const isPublic = input.visibility === "public"
+  let metadata: Awaited<ReturnType<typeof uploadDriveFile>> | null = null
+  let publicPermissionId: string | null = null
   try {
     metadata = await uploadDriveFile({
       name: validation.safeName,
@@ -484,7 +531,11 @@ export async function uploadFile(
         ghdmOwner: actor.id,
       },
     })
+    if (isPublic) {
+      publicPermissionId = await ensureAnyoneReaderPermission(metadata.id)
+    }
   } catch (error) {
+    if (metadata) await deleteDriveFile(metadata.id).catch(() => undefined)
     await audit({
       actor,
       action: "upload",
@@ -495,7 +546,7 @@ export async function uploadFile(
     throw error
   }
 
-  const isPublic = input.visibility === "public" && actor.canPublish
+  if (!metadata) throw new Error("Google Drive upload returned no file metadata.")
   const visibility: DriveVisibility = isPublic
     ? "public"
     : input.visibility === "private"
@@ -520,10 +571,12 @@ export async function uploadFile(
     ownerKind: actor.kind,
     visibility,
     publicationStatus,
-    sharingUrl: isPublic ? `/api/drive/files/${recordId}/content` : (metadata.webViewLink ?? driveViewUrl(metadata.id)),
+    sharingUrl: isPublic
+      ? drivePublicFileUrl(metadata.id, metadata.mimeType || validation.mimeType)
+      : (metadata.webViewLink ?? driveViewUrl(metadata.id)),
     webContentLink: metadata.webContentLink ?? null,
     thumbnailLink: metadata.thumbnailLink ?? null,
-    publicPermissionId: null,
+    publicPermissionId,
     uploadedAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -625,15 +678,23 @@ export async function replaceFile(
       mimeType: validation.mimeType,
       bytes: input.bytes,
     })
+    const publicPermissionId =
+      record.visibility === "public" && record.publicationStatus === "published"
+        ? await ensureAnyoneReaderPermission(record.driveFileId)
+        : record.publicPermissionId
     const updated = await updateDriveFile(record.id, {
       name: metadata.name || validation.safeName,
       originalName: record.originalName,
       storedName: metadata.name || validation.safeName,
       mimeType: metadata.mimeType || validation.mimeType,
       size: metadata.size ? Number(metadata.size) : validation.size,
-      sharingUrl: metadata.webViewLink ?? record.sharingUrl,
+      sharingUrl:
+        record.visibility === "public" && record.publicationStatus === "published"
+          ? drivePublicFileUrl(record.driveFileId, metadata.mimeType || validation.mimeType)
+          : (metadata.webViewLink ?? record.sharingUrl),
       webContentLink: metadata.webContentLink ?? null,
       thumbnailLink: metadata.thumbnailLink ?? null,
+      publicPermissionId,
       updatedAt: new Date().toISOString(),
     })
     if (!updated) throw new Error("Record disappeared during replace")
@@ -698,22 +759,12 @@ export async function setPublication(
     await verifyManagedFile(record)
 
     if (publish) {
-      // Published content is delivered through this application's authenticated
-      // server proxy. Google Drive permissions remain private to the
-      // institutional account.
-      await listFilePermissions(record.driveFileId).then((permissions) => {
-        const anyone = permissions.find((permission) => permission.type === "anyone")
-        if (anyone) return deletePermission(record.driveFileId, anyone.id)
-        if (record.publicPermissionId) {
-          return deletePermission(record.driveFileId, record.publicPermissionId).catch(() => undefined)
-        }
-        return Promise.resolve()
-      }).catch(() => undefined)
+      const publicPermissionId = await ensureAnyoneReaderPermission(record.driveFileId)
       const updated = await updateDriveFile(record.id, {
         visibility: "public",
         publicationStatus: "published",
-        publicPermissionId: null,
-        sharingUrl: `/api/drive/files/${record.id}/content`,
+        publicPermissionId,
+        sharingUrl: drivePublicFileUrl(record.driveFileId, record.mimeType),
         updatedAt: new Date().toISOString(),
       })
       if (!updated) {
@@ -726,6 +777,22 @@ export async function setPublication(
     // Privacy first: remove public access BEFORE marking the record private.
     // If Google refuses, the record stays published so the UI never claims a
     // file is private while it is still publicly readable.
+    if (record.category === "notices") {
+      const activeNotice = await prisma.notice.findFirst({
+        where: {
+          attachmentFileId: record.id,
+          status: { in: ["published", "scheduled"] },
+        },
+        select: { id: true },
+      })
+      if (activeNotice) {
+        throw new DriveIntegrationError(
+          "NOTICE_ATTACHMENT_IN_USE",
+          "Unpublish or edit the notice before unpublishing its attachment.",
+          409
+        )
+      }
+    }
     const permissions = await listFilePermissions(record.driveFileId)
     const anyonePermissions = permissions.filter((permission) => permission.type === "anyone")
     if (
@@ -758,6 +825,57 @@ export async function setPublication(
     })
     throw error
   }
+}
+
+export async function setNoticeAttachmentPublic(
+  actor: DriveActor,
+  recordId: string,
+  publish: boolean
+): Promise<DriveFileRecord> {
+  requireDriveConfig()
+  const record = await findDriveFileRecord(recordId)
+  if (!record) throw new DriveIntegrationError("NOT_FOUND", "File not found.", 404)
+  if (record.category !== "notices") {
+    throw new DriveIntegrationError(
+      "INVALID_NOTICE_ATTACHMENT",
+      "Only notice files can be published with a notice.",
+      400
+    )
+  }
+  assertCanPublish(actor, record)
+
+  if (publish) {
+    if (record.visibility === "private") {
+      throw new DriveIntegrationError(
+        "PRIVATE_FILE_CANNOT_BE_PUBLISHED",
+        "Private files cannot be attached to a public notice. Upload or select an institutional file instead.",
+        403
+      )
+    }
+    await verifyManagedFile(record)
+    const publicPermissionId = await ensureAnyoneReaderPermission(record.driveFileId)
+    const updated = await updateDriveFile(record.id, {
+      publicPermissionId,
+      sharingUrl: drivePublicFileUrl(record.driveFileId, record.mimeType),
+      updatedAt: new Date().toISOString(),
+    })
+    if (!updated) throw new DriveIntegrationError("NOT_FOUND", "File not found.", 404)
+    return updated
+  }
+
+  if (record.visibility === "public" && record.publicationStatus === "published") {
+    return record
+  }
+  if (record.publicPermissionId) {
+    await deletePermission(record.driveFileId, record.publicPermissionId)
+  }
+  const updated = await updateDriveFile(record.id, {
+    publicPermissionId: null,
+    sharingUrl: null,
+    updatedAt: new Date().toISOString(),
+  })
+  if (!updated) throw new DriveIntegrationError("NOT_FOUND", "File not found.", 404)
+  return updated
 }
 
 export async function updateFileMetadata(
@@ -803,6 +921,7 @@ export async function getFileContentResponse(
   const now = new Date()
   const isPublishedNoticeAttachment =
     record.category === "notices" &&
+    record.visibility !== "private" &&
     Boolean(
       await prisma.notice.findFirst({
         where: {
@@ -843,6 +962,41 @@ export async function getFileContentResponse(
   return { record, response }
 }
 
+export async function getPublicDriveFileUrl(
+  recordId: string,
+  download: boolean
+): Promise<string | null> {
+  const record = await findDriveFileRecord(recordId)
+  if (!record) return null
+
+  if (record.visibility === "public" && record.publicationStatus === "published") {
+    return drivePublicFileUrl(record.driveFileId, record.mimeType, download)
+  }
+
+  if (record.category === "notices") {
+    if (record.visibility === "private") return null
+    const now = new Date()
+    const publishedNotice = await prisma.notice.findFirst({
+      where: {
+        attachmentFileId: record.id,
+        OR: [
+          {
+            status: "published",
+            OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+          },
+          { status: "scheduled", publishedAt: { lte: now } },
+        ],
+      },
+      select: { id: true },
+    })
+    if (!publishedNotice) return null
+  } else if (record.visibility !== "public" || record.publicationStatus !== "published") {
+    return null
+  }
+
+  return drivePublicFileUrl(record.driveFileId, record.mimeType, download)
+}
+
 export async function getPublicDocuments(): Promise<
   Array<{
     id: string
@@ -868,10 +1022,48 @@ export async function getPublicDocuments(): Promise<
     mimeType: record.mimeType,
     size: record.size,
     uploadedAt: record.uploadedAt,
-    contentUrl: `/api/drive/files/${record.id}/content`,
-    downloadUrl: `/api/drive/files/${record.id}/content?download=1`,
-    sharingUrl: record.sharingUrl,
+    contentUrl: drivePublicFileUrl(record.driveFileId, record.mimeType),
+    downloadUrl: drivePublicFileUrl(record.driveFileId, record.mimeType, true),
+    sharingUrl: drivePublicFileUrl(record.driveFileId, record.mimeType),
   }))
+}
+
+async function reconcilePublishedFilePermissions(): Promise<void> {
+  const records = await listDriveFileRecords()
+  const publishedNoticeFileIds = new Set<string>()
+  if (process.env.DATABASE_URL?.trim()) {
+    const notices = await prisma.notice.findMany({
+      where: {
+        attachmentFileId: { not: null },
+        status: { in: ["published", "scheduled"] },
+      },
+      select: { attachmentFileId: true },
+    })
+    for (const notice of notices) {
+      if (notice.attachmentFileId) publishedNoticeFileIds.add(notice.attachmentFileId)
+    }
+  }
+
+  for (const record of records) {
+    const isPublicFile =
+      record.visibility === "public" && record.publicationStatus === "published"
+    const isPublishedNoticeAttachment =
+      record.category === "notices" &&
+      record.visibility !== "private" && publishedNoticeFileIds.has(record.id)
+    if (!isPublicFile && !isPublishedNoticeAttachment) continue
+
+    const permissionId = await ensureAnyoneReaderPermission(record.driveFileId)
+    const patch: Partial<DriveFileRecord> = {
+      publicPermissionId: permissionId,
+    }
+    patch.sharingUrl = drivePublicFileUrl(record.driveFileId, record.mimeType)
+    if (
+      permissionId !== record.publicPermissionId ||
+      (patch.sharingUrl !== undefined && patch.sharingUrl !== record.sharingUrl)
+    ) {
+      await updateDriveFile(record.id, { ...patch, updatedAt: new Date().toISOString() })
+    }
+  }
 }
 
 export async function retryConnection(): Promise<void> {
