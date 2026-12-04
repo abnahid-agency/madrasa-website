@@ -7,6 +7,163 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PostType {
+  GENERAL
+  EVENT
+  NEWS
+  ANNOUNCEMENT
+  CAMPUS_ACTIVITY
+  EDUCATIONAL_PROGRAM
+  COMPETITION
+  GALLERY
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Event {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  titleBn         String
+  titleEn         String?
+  shortDescBn     String?       @db.Text
+  shortDescEn     String?       @db.Text
+  bodyBn          String?       @db.Text
+  bodyEn          String?       @db.Text
+  eventDate       DateTime
+  locationBn      String?
+  locationEn      String?
+  status          EventStatus   @default(DRAFT)
+  publishedAt     DateTime?
+  coverImageId    String?
+  coverImageAltBn String        @default("")
+  coverImageAltEn String        @default("")
+  coverImage      MediaAsset?   @relation("EventCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  galleryAlbum    GalleryAlbum?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, eventDate])
+}
+
+model MediaAsset {
+  id            String         @id @default(cuid())
+  storageKey    String         @unique
+  url           String
+  mimeType      String
+  sizeBytes     Int
+  width         Int?
+  height        Int?
+  altText       String?
+  altTextEn     String?
+  thumbnailUrl  String?
+  uploadedById  String?
+  createdAt     DateTime       @default(now())
+  eventCovers   Event[]        @relation("EventCover")
+  galleryImages GalleryImage[]
+}
+
+model Post {
+  id                 String         @id @default(cuid())
+  slug               String         @unique
+  type               PostType       @default(GENERAL)
+  titleBn            String
+  titleEn            String?
+  shortDescBn        String?        @db.Text
+  shortDescEn        String?        @db.Text
+  bodyBn             String?        @db.Text
+  bodyEn             String?        @db.Text
+  eventDate          DateTime?
+  eventDateLabelBn   String?
+  eventDateLabelEn   String?
+  eventTime          String?
+  locationBn         String?
+  locationEn         String?
+  status             PostStatus     @default(DRAFT)
+  publishedAt        DateTime?
+  featuredImageUrl   String?
+  featuredImageAltBn String         @default("")
+  featuredImageAltEn String         @default("")
+  featuredAssetId    String?
+  featuredAsset      ImageKitAsset? @relation("PostFeaturedAsset", fields: [featuredAssetId], references: [id], onDelete: SetNull)
+  seoTitleBn         String?
+  seoTitleEn         String?
+  seoDescriptionBn   String?        @db.Text
+  seoDescriptionEn   String?        @db.Text
+  competitions       Json?
+  images             PostImage[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([type, status, publishedAt])
+}
+
+model PostImage {
+  id        String         @id @default(cuid())
+  postId    String
+  post      Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  assetId   String?
+  asset     ImageKitAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  url       String
+  sortOrder Int            @default(0)
+  altBn     String         @default("")
+  altEn     String         @default("")
+  captionBn String?
+  captionEn String?
+  createdAt DateTime       @default(now())
+
+  @@index([postId, sortOrder])
+  @@index([assetId])
+}
+
+model PostSlugRedirect {
+  id        String   @id @default(cuid())
+  fromSlug  String   @unique
+  toSlug    String
+  createdAt DateTime @default(now())
+
+  @@index([toSlug])
+}
+
+model GalleryAlbum {
+  id            String         @id @default(cuid())
+  titleBn       String
+  titleEn       String?
+  descriptionBn String?        @db.Text
+  eventId       String         @unique
+  event         Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  images        GalleryImage[]
+  status        EventStatus    @default(PUBLISHED)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model GalleryImage {
+  id           String       @id @default(cuid())
+  albumId      String
+  album        GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  mediaAssetId String
+  mediaAsset   MediaAsset   @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  sortOrder    Int          @default(0)
+  captionBn    String?
+  captionEn    String?
+  altBn        String?
+  altEn        String?
+
+  @@index([albumId, sortOrder])
+  @@index([mediaAssetId])
+}
+
 model DriveConnection {
   id                    String    @id @default("institutional")
   status                String
@@ -63,19 +220,26 @@ model DriveFile {
 }
 
 model ImageKitAsset {
-  id            String    @id
-  imageKitFileId String    @unique
-  name          String
-  filePath      String
-  url           String
-  mimeType      String
-  size          Int
-  category      String
-  ownerId       String
-  ownerName     String
-  uploadedAt    DateTime
-  updatedAt     DateTime
-  deletedAt     DateTime?
+  id               String      @id
+  imageKitFileId   String      @unique
+  name             String
+  filePath         String
+  url              String
+  mimeType         String
+  size             Int
+  category         String
+  contentHash      String?     @unique
+  width            Int?
+  height           Int?
+  originalMimeType String?
+  originalSize     Int?
+  ownerId          String
+  ownerName        String
+  uploadedAt       DateTime
+  updatedAt        DateTime
+  deletedAt        DateTime?
+  featuredPosts    Post[]      @relation("PostFeaturedAsset")
+  postImages       PostImage[]
 
   @@index([category])
   @@index([ownerId])

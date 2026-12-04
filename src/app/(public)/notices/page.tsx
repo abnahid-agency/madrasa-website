@@ -1,19 +1,7 @@
-import { Fragment } from "react"
-import type { Metadata } from "next"
-import Link from "next/link"
-import { redirect } from "next/navigation"
-import { BellDot, ChevronLeft, ChevronRight, Plus } from "lucide-react"
-import { createPageMetadata } from "@/lib/seo"
-import { UI } from "@/lib/i18n"
+import { SectionCard } from "@/components/home/section-card"
 import { T } from "@/components/language-provider"
 import { InnerPage } from "@/components/layout/inner-page"
-import { SectionCard } from "@/components/home/section-card"
 import { NoticeCard } from "@/components/notices/notice-card"
-import {
-  listPublishedNoticesPage,
-  NOTICE_PAGE_SIZE,
-} from "@/lib/notices"
-import { formatBnNumber, toBnDigits } from "@/lib/bn-format"
 import {
   Pagination,
   PaginationContent,
@@ -21,6 +9,18 @@ import {
   PaginationItem,
   PaginationLink,
 } from "@/components/ui/pagination"
+import { formatBnNumber, toBnDigits } from "@/lib/bn-format"
+import { UI } from "@/lib/i18n"
+import {
+  listPublishedNoticesPage,
+  NOTICE_PAGE_SIZE,
+} from "@/lib/notices"
+import { createPageMetadata } from "@/lib/seo"
+import { BellDot, ChevronLeft, ChevronRight, Plus } from "lucide-react"
+import type { Metadata } from "next"
+import Link from "next/link"
+import { redirect } from "next/navigation"
+import { Fragment } from "react"
 
 export const metadata: Metadata = createPageMetadata({
   title: "নোটিশ বোর্ড",
@@ -83,11 +83,14 @@ export default async function NoticesPage({ searchParams }: NoticesPageProps) {
           }
         >
           {notices.length > 0 ? (
-            <ul className="flex flex-col">
-              {notices.map((notice) => (
-                <NoticeCard key={notice.id} notice={notice} />
-              ))}
-            </ul>
+           <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+  {/* নীল header... */}
+  <ul className="flex flex-col">
+    {notices.map((notice) => (
+      <NoticeCard key={notice.id} notice={notice} />
+    ))}
+  </ul>
+</div>
           ) : (
             <p className="px-3 py-5 text-center text-sm text-slate-500">
               <T t={{ bn: "কোনো প্রকাশিত নোটিশ নেই", en: "There are no published notices." }} />
@@ -178,7 +181,7 @@ export default async function NoticesPage({ searchParams }: NoticesPageProps) {
             <T t={{ bn: "সব ডাউনলোড দেখুন →", en: "See all downloads →" }} />
           </Link>
           <Link
-            href="/events"
+            href="/posts?type=event"
             className="text-[14px] font-medium text-[var(--m-blue)] hover:underline"
           >
             <T t={{ bn: "অনুষ্ঠানসমূহ দেখুন →", en: "See the events →" }} />

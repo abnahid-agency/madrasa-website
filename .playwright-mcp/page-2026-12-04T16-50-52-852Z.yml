@@ -1,0 +1,29 @@
+- generic [active] [ref=f4e1]:
+  - main [ref=f4e2]:
+    - generic [ref=f4e3]:
+      - generic [ref=f4e4]:
+        - img "ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসার প্রতীক" [ref=f4e5]
+        - heading "অ্যাডমিন লগইন" [level=1] [ref=f4e6]
+        - paragraph [ref=f4e7]: ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসা
+      - generic [ref=f4e8]:
+        - generic [ref=f4e9]:
+          - generic [ref=f4e10]:
+            - text: ইমেইল বা মোবাইল নম্বর
+            - textbox "ইমেইল বা মোবাইল নম্বর" [ref=f4e11]
+          - generic [ref=f4e12]:
+            - text: পাসওয়ার্ড
+            - textbox "পাসওয়ার্ড" [ref=f4e13]
+          - button "লগইন করুন" [ref=f4e14]
+        - link "পাসওয়ার্ড ভুলে গেছেন?" [ref=f4e15] [cursor=pointer]:
+          - /url: /login/forgot-password
+      - paragraph [ref=f4e16]: অনুমোদিত কর্মকর্তারা অফিস থেকে প্রাপ্ত সিক্রেট ব্যবহার করুন।
+  - generic [ref=f4e21] [cursor=pointer]:
+    - button "Open Next.js Dev Tools" [ref=f4e22]
+    - generic [ref=f4e26]:
+      - button "Open issues overlay" [ref=f4e27]:
+        - generic [ref=f4e28]:
+          - generic [aria-hidden] [ref=f4e29]: "0"
+          - generic [ref=f4e30]: "1"
+        - generic [ref=f4e31]: Insight
+      - button "Collapse issues badge" [ref=f4e32]
+  - alert [ref=f4e35]

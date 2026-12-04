@@ -9,6 +9,7 @@ type InnerPageProps = {
   subtitle?: LocalizedText
   children: ReactNode
   sidebar?: ReactNode
+  hideHeader?: boolean
 }
 
 /**
@@ -18,10 +19,10 @@ type InnerPageProps = {
  * the tapestry background stays visible on both sides on wide screens.
  * The sidebar collapses below the content under `xl`.
  */
-export function InnerPage({ title, subtitle, children, sidebar }: InnerPageProps) {
+export function InnerPage({ title, subtitle, children, sidebar, hideHeader = false }: InnerPageProps) {
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle} />
+      {hideHeader ? null : <PageHeader title={title} subtitle={subtitle} />}
       <main className="bg-white pb-10">
         <div className="site-container grid gap-4 px-3 pt-4 sm:px-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0">{children}</div>

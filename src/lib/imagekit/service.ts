@@ -343,14 +343,22 @@ export async function deleteImageKitAsset(actor: DriveActor, id: string): Promis
   const teacherReferences = await prisma.teacher.count({
     where: { photoKey: row.id, photoProvider: "imagekit" },
   })
-  if (teacherReferences > 0) {
-    throw new ImageKitServiceError("IMAGEKIT_FILE_IN_USE", "Remove this image from its teacher profile before deleting it.", 409)
+  const [postFeaturedReferences, postGalleryReferences] = await Promise.all([
+    prisma.post.count({
+      where: { OR: [{ featuredAssetId: row.id }, { featuredImageUrl: row.url }] },
+    }),
+    prisma.postImage.count({
+      where: { OR: [{ assetId: row.id }, { url: row.url }] },
+    }),
+  ])
+  if (teacherReferences > 0 || postFeaturedReferences > 0 || postGalleryReferences > 0) {
+    throw new ImageKitServiceError("IMAGEKIT_FILE_IN_USE", "Remove this image from all published content before deleting it.", 409)
   }
 
   await deleteRemoteFile(row.imageKitFileId)
   await prisma.imageKitAsset.update({
     where: { id },
-    data: { deletedAt: new Date(), updatedAt: new Date() },
+    data: { deletedAt: new Date(), updatedAt: new Date(), contentHash: null },
   })
 }
 

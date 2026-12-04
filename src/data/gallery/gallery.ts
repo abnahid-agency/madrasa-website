@@ -3,6 +3,7 @@ import type { LocalizedText } from "@/lib/i18n"
 export type GalleryPhoto = {
   id: string
   src: string
+  assetId?: string | null
   alt: LocalizedText
   caption?: LocalizedText
   description?: LocalizedText

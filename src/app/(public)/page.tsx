@@ -1,17 +1,17 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { createPageMetadata, educationalOrganizationSchema, websiteSchema } from "@/lib/seo";
-import { SITE } from "@/lib/seo";
-import { NoticeTicker } from "@/components/home/notice-ticker";
+import { DonationSection } from "@/components/home/donation-section";
+import { EventsSection } from "@/components/home/events-section";
+import { GallerySection } from "@/components/home/gallery-section";
 import { HeroSlider } from "@/components/home/hero-slider";
+import { InfoPanels } from "@/components/home/info-panels";
 import { InstitutionIntro } from "@/components/home/institution-intro";
 import { LeadershipCards } from "@/components/home/leadership-cards";
-import { InfoPanels } from "@/components/home/info-panels";
-import { QuickLinks } from "@/components/home/quick-links";
 import { NoticeBoard } from "@/components/home/notice-board";
-import { GallerySection } from "@/components/home/gallery-section";
-import { DonationSection } from "@/components/home/donation-section";
+import { NoticeTicker } from "@/components/home/notice-ticker";
 import { PostsSection } from "@/components/home/posts-section";
+import { QuickLinks } from "@/components/home/quick-links";
+import { createPageMetadata, educationalOrganizationSchema, SITE, websiteSchema } from "@/lib/seo";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
 export const metadata: Metadata = createPageMetadata({
   title: SITE.title,
@@ -40,7 +40,7 @@ export default function HomePage() {
             </div>
 
             {/* Sidebar */}
-            <aside aria-label="সাইডবার / Sidebar" className="flex w-full min-w-0 flex-col gap-3.5 xl:max-w-[360px]">
+            <aside aria-label="সাইডবার / Sidebar" className="flex w-full min-w-0 flex-col gap-3.5 xl:max-w-90">
               <QuickLinks />
               <Suspense
                 fallback={
@@ -52,7 +52,26 @@ export default function HomePage() {
               >
                 <NoticeBoard />
               </Suspense>
-              <PostsSection />
+              <Suspense
+                fallback={
+                  <div
+                    className="h-64 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+                    aria-label="Loading posts"
+                  />
+                }
+              >
+                <PostsSection />
+              </Suspense>
+              <Suspense
+                fallback={
+                  <div
+                    className="h-64 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+                    aria-label="Loading events"
+                  />
+                }
+              >
+                <EventsSection />
+              </Suspense>
               <GallerySection />
               <DonationSection />
             </aside>

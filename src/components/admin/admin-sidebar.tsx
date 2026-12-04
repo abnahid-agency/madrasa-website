@@ -5,7 +5,6 @@ import Image from "next/image"
 import { usePathname } from "next/navigation"
 import {
   BookOpen,
-  CalendarCheck,
   ClipboardCheck,
   Download,
   FolderOpen,
@@ -57,8 +56,7 @@ function buildGroups(role: AdminRoleId, draftCount: number): NavGroup[] {
       title: "কনটেন্ট",
       items: [
         { label: "নোটিশ", href: "/admin/notices", icon: Megaphone, permission: "content", badge: draftCount },
-        { label: "ইভেন্ট", href: "/admin/events", icon: CalendarCheck, permission: "content" },
-        { label: "পোস্ট ও গ্যালারি", href: "/admin/posts", icon: Images, permission: "content" },
+        { label: "পোস্টসমূহ", href: "/admin/posts", icon: Images, permission: "content" },
         { label: "ডাউনলোড শাখা", icon: Download, permission: "content", disabled: true },
         { label: "অনুদান", href: "/admin/donation", icon: FolderOpen, permission: "content" },
       ],

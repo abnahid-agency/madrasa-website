@@ -85,6 +85,9 @@ type PageMetadataInput = {
   follow?: boolean
   type?: "website" | "article"
   locale?: string
+  publishedTime?: string
+  modifiedTime?: string
+  languageAlternates?: Record<string, string>
 }
 
 function buildRobots(noIndex = false, follow = true): Metadata["robots"] {
@@ -111,6 +114,9 @@ export function createPageMetadata({
   follow = true,
   type = "website",
   locale = SITE.locale,
+  publishedTime,
+  modifiedTime,
+  languageAlternates,
 }: PageMetadataInput): Metadata {
   const canonical = absoluteUrl(path)
   const imageUrl = absoluteUrl(image)
@@ -122,6 +128,7 @@ export function createPageMetadata({
     keywords,
     alternates: {
       canonical,
+      ...(languageAlternates ? { languages: languageAlternates } : {}),
     },
     robots: buildRobots(noIndex, follow),
     openGraph: {
@@ -132,6 +139,8 @@ export function createPageMetadata({
       description,
       url: canonical,
       images: [{ url: imageUrl, alt: title }],
+      ...(publishedTime ? { publishedTime } : {}),
+      ...(modifiedTime ? { modifiedTime } : {}),
     },
     twitter: {
       card: "summary_large_image",

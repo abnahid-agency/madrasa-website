@@ -1,0 +1,245 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - generic [ref=e6]: গণিপুর, শান্তিগঞ্জ, সুনামগঞ্জ
+        - link "+8801309-139334" [ref=e11] [cursor=pointer]:
+          - /url: tel:+8801309139334
+        - link "ghdm139334@gmail.com" [ref=e14] [cursor=pointer]:
+          - /url: mailto:ghdm139334@gmail.com
+      - group "ভাষা নির্বাচন / Language selection" [ref=e22]:
+        - button "বাংলা" [pressed] [ref=e23]
+        - button "English" [ref=e24]
+    - banner [ref=e25]:
+      - generic [ref=e26]:
+        - img "ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসার প্রতীক" [ref=e27]
+        - generic [ref=e28]:
+          - paragraph [ref=e29]: ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসা
+          - paragraph [ref=e30]: Ghuradumbur Hafizia Dakhil Madrasah
+          - list [ref=e31]:
+            - listitem [ref=e32]:
+              - generic [ref=e36]: গণিপুর, শান্তিগঞ্জ, সুনামগঞ্জ
+            - listitem [ref=e37]:
+              - generic [ref=e42]: "EIIN: 139334"
+            - listitem [ref=e43]:
+              - generic [ref=e48]: "মাদরাসা কোড: 20931"
+        - search [ref=e50]:
+          - searchbox "অনুসন্ধান" [ref=e51]
+          - button "অনুসন্ধান" [ref=e52]
+    - navigation "প্রধান নেভিগেশন / Main navigation" [ref=e56]:
+      - generic [ref=e57]:
+        - link "হোম" [ref=e58] [cursor=pointer]:
+          - /url: /
+        - list [ref=e62]:
+          - listitem [ref=e63]:
+            - button "আমাদের সম্পর্কে" [ref=e64]
+          - listitem [ref=e68]:
+            - button "প্রশাসন" [ref=e69]
+          - listitem [ref=e73]:
+            - button "একাডেমিক" [ref=e74]
+          - listitem [ref=e78]:
+            - link "শিক্ষক-শিক্ষিকা" [ref=e79] [cursor=pointer]:
+              - /url: /teachers
+          - listitem [ref=e81]:
+            - link "পরীক্ষার ফলাফল" [ref=e82] [cursor=pointer]:
+              - /url: /results
+          - listitem [ref=e84]:
+            - button "পোস্ট" [ref=e85]
+          - listitem [ref=e89]:
+            - link "ডাউনলোড" [ref=e90] [cursor=pointer]:
+              - /url: /downloads
+          - listitem [ref=e92]:
+            - link "গ্যালারি" [ref=e93] [cursor=pointer]:
+              - /url: /gallery
+          - listitem [ref=e95]:
+            - link "অনুদান" [ref=e96] [cursor=pointer]:
+              - /url: /donate
+          - listitem [ref=e98]:
+            - link "যোগাযোগ" [ref=e99] [cursor=pointer]:
+              - /url: /contact
+    - main [ref=e101]:
+      - generic [ref=e102]:
+        - generic [ref=e103]:
+          - article [ref=e104]:
+            - img "অভিভাবক সমাবেশে মুসল্লিরা বসে আছেন" [ref=e106]
+            - generic [ref=e107]:
+              - navigation "ব্রেডক্রাম্ব / Breadcrumb" [ref=e108]:
+                - link "হোম" [ref=e109] [cursor=pointer]:
+                  - /url: /
+                - text: /
+                - link "পোস্টসমূহ" [ref=e110] [cursor=pointer]:
+                  - /url: /posts
+                - text: /
+                - generic [ref=e111]: অভিভাবক সমাবেশ
+              - heading "অভিভাবক সমাবেশ" [level=1] [ref=e112]
+              - generic [ref=e113]:
+                - generic [ref=e114]: ইভেন্ট
+                - generic [ref=e115]:
+                  - generic [ref=e118]: প্রকাশিত
+                  - time [ref=e119]: ৪ ডিসেম্বর, ২০২৬
+                - generic [ref=e120]:
+                  - generic [ref=e121]: হালনাগাদ
+                  - time [ref=e122]: ৪ ডিসেম্বর, ২০২৬
+              - paragraph [ref=e123]: শিক্ষার্থীদের অগ্রগতি নিয়ে অভিভাবক সমাবেশ।
+              - paragraph [ref=e126]: শিক্ষার্থীদের অগ্রগতি ও মাদরাসার শিক্ষা কার্যক্রম নিয়ে অভিভাবকদের সঙ্গে মতবিনিময়।
+          - region "সম্পর্কিত পোস্ট" [ref=e127]:
+            - heading "সম্পর্কিত পোস্ট" [level=2] [ref=e128]
+            - generic [ref=e129]:
+              - article [ref=e130]:
+                - link "ইভেন্ট ২০ মুহাররম হিজরি ও সাংস্কৃতিক অনুষ্ঠান হিজরি বছর উপলক্ষে সাংস্কৃতিক আয়োজন। বিস্তারিত দেখুন →" [ref=e131] [cursor=pointer]:
+                  - /url: /posts/hijri-cultural-programme
+                  - generic [ref=e133]:
+                    - generic [ref=e134]:
+                      - generic [ref=e135]: ইভেন্ট
+                      - generic [ref=e136]: ২০ মুহাররম
+                    - heading "হিজরি ও সাংস্কৃতিক অনুষ্ঠান" [level=2] [ref=e140]
+                    - paragraph [ref=e141]: হিজরি বছর উপলক্ষে সাংস্কৃতিক আয়োজন।
+                    - generic [ref=e142]: বিস্তারিত দেখুন →
+              - article [ref=e143]:
+                - link "ইভেন্ট ০৬ অক্টোবর নবীন বরণ অনুষ্ঠান নতুন শিক্ষার্থীদের স্বাগত জানানোর অনুষ্ঠান। বিস্তারিত দেখুন →" [ref=e144] [cursor=pointer]:
+                  - /url: /posts/new-students-reception
+                  - generic [ref=e146]:
+                    - generic [ref=e147]:
+                      - generic [ref=e148]: ইভেন্ট
+                      - generic [ref=e149]: ০৬ অক্টোবর
+                    - heading "নবীন বরণ অনুষ্ঠান" [level=2] [ref=e153]
+                    - paragraph [ref=e154]: নতুন শিক্ষার্থীদের স্বাগত জানানোর অনুষ্ঠান।
+                    - generic [ref=e155]: বিস্তারিত দেখুন →
+              - article [ref=e156]:
+                - link "মাহফিলে শিক্ষার্থীরা সমবেত ইভেন্ট ১২ অক্টোবর ২০২৬ বার্ষিক মিলাদ ও দোয়া মাহফিল ২০২৬ মাদরাসার বার্ষিক মিলাদ ও দোয়া মাহফিল। বিস্তারিত দেখুন →" [ref=e157] [cursor=pointer]:
+                  - /url: /posts/annual-milad-dua-mahfil-2026
+                  - img "মাহফিলে শিক্ষার্থীরা সমবেত" [ref=e159]
+                  - generic [ref=e160]:
+                    - generic [ref=e161]:
+                      - generic [ref=e162]: ইভেন্ট
+                      - generic [ref=e163]: ১২ অক্টোবর ২০২৬
+                    - heading "বার্ষিক মিলাদ ও দোয়া মাহফিল ২০২৬" [level=2] [ref=e167]
+                    - paragraph [ref=e168]: মাদরাসার বার্ষিক মিলাদ ও দোয়া মাহফিল।
+                    - generic [ref=e169]: বিস্তারিত দেখুন →
+        - complementary "সাইডবার / Sidebar" [ref=e170]:
+          - generic [ref=e171]:
+            - heading "কুইক লিংক" [level=2] [ref=e176]
+            - list [ref=e177]:
+              - listitem [ref=e178]:
+                - link "ভর্তি তথ্য" [ref=e179] [cursor=pointer]:
+                  - /url: /admission
+              - listitem [ref=e186]:
+                - link "পরীক্ষার ফলাফল" [ref=e187] [cursor=pointer]:
+                  - /url: /results
+              - listitem [ref=e194]:
+                - link "ডাউনলোডস" [ref=e195] [cursor=pointer]:
+                  - /url: /downloads
+              - listitem [ref=e202]:
+                - link "শিক্ষকপ্যানেল" [ref=e203] [cursor=pointer]:
+                  - /url: /teachers
+              - listitem [ref=e209]:
+                - link "ফটো গ্যালারি" [ref=e210] [cursor=pointer]:
+                  - /url: /gallery
+          - generic [ref=e219]:
+            - generic [ref=e220]:
+              - heading "নোটিশ বোর্ড" [level=2] [ref=e226]
+              - link "সব লিস্ট" [ref=e227] [cursor=pointer]:
+                - /url: /notices
+            - list [ref=e230]:
+              - listitem [ref=e231]:
+                - link "২৫ নভেম দাখিল পরীক্ষা ২০২৬ এর প্রবেশপত্র ও ফি প্রদান সংক্রান্ত জরুরী বিজ্ঞপ্তি নতুন" [ref=e232] [cursor=pointer]:
+                  - /url: /notices
+                  - generic [ref=e233]:
+                    - generic [ref=e234]: ২৫
+                    - generic [ref=e235]: নভেম
+                  - generic [ref=e236]: দাখিল পরীক্ষা ২০২৬ এর প্রবেশপত্র ও ফি প্রদান সংক্রান্ত জরুরী বিজ্ঞপ্তি
+                  - generic [ref=e237]: নতুন
+              - listitem [ref=e238]:
+                - link "৮ নভেম কুরআন তেলাওয়াত প্রতিযোগিতার নিবন্ধন ও বিচারক প্যানেল ঘোষণা" [ref=e239] [cursor=pointer]:
+                  - /url: /notices
+                  - generic [ref=e240]:
+                    - generic [ref=e241]: ৮
+                    - generic [ref=e242]: নভেম
+                  - generic [ref=e243]: কুরআন তেলাওয়াত প্রতিযোগিতার নিবন্ধন ও বিচারক প্যানেল ঘোষণা
+              - listitem [ref=e244]:
+                - link "৪ ডিসে মাসিক অভিভাবক সমাবেশ ও ফলাফল পর্যালোচনা সভা সংক্রান্ত ঘোষণা নতুন" [ref=e245] [cursor=pointer]:
+                  - /url: /notices
+                  - generic [ref=e246]:
+                    - generic [ref=e247]: ৪
+                    - generic [ref=e248]: ডিসে
+                  - generic [ref=e249]: মাসিক অভিভাবক সমাবেশ ও ফলাফল পর্যালোচনা সভা সংক্রান্ত ঘোষণা
+                  - generic [ref=e250]: নতুন
+              - listitem [ref=e251]:
+                - link "২৩ নভেম মাসিক বেতন ও বোর্ড ফি জমা গ্রহণের সময়সূচি নতুন" [ref=e252] [cursor=pointer]:
+                  - /url: /notices
+                  - generic [ref=e253]:
+                    - generic [ref=e254]: ২৩
+                    - generic [ref=e255]: নভেম
+                  - generic [ref=e256]: মাসিক বেতন ও বোর্ড ফি জমা গ্রহণের সময়সূচি
+                  - generic [ref=e257]: নতুন
+              - listitem [ref=e258]:
+                - link "২২ নভেম হিফজুল কুরআন বিভাগ সমাপনী ও ৩য় পর্বের পরীক্ষা সময়সূচি প্রকাশ নতুন" [ref=e259] [cursor=pointer]:
+                  - /url: /notices
+                  - generic [ref=e260]:
+                    - generic [ref=e261]: ২২
+                    - generic [ref=e262]: নভেম
+                  - generic [ref=e263]: হিফজুল কুরআন বিভাগ সমাপনী ও ৩য় পর্বের পরীক্ষা সময়সূচি প্রকাশ
+                  - generic [ref=e264]: নতুন
+    - contentinfo [ref=e265]:
+      - generic [ref=e266]:
+        - generic [ref=e267]:
+          - img "ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসার প্রতীক" [ref=e268]
+          - generic [ref=e269]:
+            - paragraph [ref=e270]: ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসা
+            - paragraph [ref=e271]: Ghuradumbur Hafizia Dakhil Madrasah
+            - paragraph [ref=e272]: গণিপুর, শান্তিগঞ্জ, সুনামগঞ্জ
+            - paragraph [ref=e273]: "EIIN: 139334 | মাদরাসা কোড: 20931"
+            - generic [ref=e274]:
+              - link "Facebook — Ghuradumbur Hafizia Dakhil Madrasah" [ref=e275] [cursor=pointer]:
+                - /url: https://www.facebook.com/
+                - img "Facebook" [ref=e276]
+              - link "YouTube — Ghuradumbur Hafizia Dakhil Madrasah" [ref=e278] [cursor=pointer]:
+                - /url: https://www.youtube.com/
+                - img "YouTube" [ref=e279]
+              - link "Instagram — Ghuradumbur Hafizia Dakhil Madrasah" [ref=e281] [cursor=pointer]:
+                - /url: https://www.instagram.com/
+                - img "Instagram" [ref=e282]
+        - generic [ref=e284]:
+          - heading "গুরুত্বপূর্ণ লিংক" [level=2] [ref=e285]
+          - list [ref=e286]:
+            - listitem [ref=e287]:
+              - link "পরীক্ষার ফলাফল" [ref=e288] [cursor=pointer]:
+                - /url: /results
+            - listitem [ref=e292]:
+              - link "একাডেমিক" [ref=e293] [cursor=pointer]:
+                - /url: /academic
+            - listitem [ref=e297]:
+              - link "ভর্তি তথ্য" [ref=e298] [cursor=pointer]:
+                - /url: /admission
+            - listitem [ref=e302]:
+              - link "শিক্ষক-শিক্ষিকা" [ref=e303] [cursor=pointer]:
+                - /url: /teachers
+            - listitem [ref=e307]:
+              - link "ডাউনলোড" [ref=e308] [cursor=pointer]:
+                - /url: /downloads
+            - listitem [ref=e312]:
+              - link "নোটিশ বোর্ড" [ref=e313] [cursor=pointer]:
+                - /url: /notices
+        - generic [ref=e317]:
+          - heading "যোগাযোগ" [level=2] [ref=e318]
+          - list [ref=e319]:
+            - listitem [ref=e320]:
+              - link "+8801309-139334" [ref=e321] [cursor=pointer]:
+                - /url: tel:+8801309139334
+            - listitem [ref=e324]:
+              - link "ghdm139334@gmail.com" [ref=e325] [cursor=pointer]:
+                - /url: mailto:ghdm139334@gmail.com
+            - listitem [ref=e329]:
+              - generic [ref=e333]: গণিপুর, শান্তিগঞ্জ, সুনামগঞ্জ, বাংলাদেশ
+        - generic [ref=e334]:
+          - heading "আমাদের অবস্থান" [level=2] [ref=e335]
+          - iframe [ref=e336]:
+            - link "Maps (opens in new tab)" [ref=f1e4] [cursor=pointer]:
+              - /url: about:invalid#zClosurez
+              - text: Maps
+          - link "পথ নির্দেশনা দেখুন" [ref=e337] [cursor=pointer]:
+            - /url: https://www.google.com/maps/search/?api=1&query=Ghuradumbur+Hafizia+Dakhil+Madrasah+Sunamganj
+      - generic [ref=e342]:
+        - paragraph [ref=e343]: © ২০২৬ ঘোড়াডুম্বুর হাফিজিয়া দাখিল মাদরাসা | সর্বস্বত্ব সংরক্ষিত।
+        - paragraph [ref=e344]: Designed & Developed by Ab Nahid Agency
+  - alert [ref=e345]
