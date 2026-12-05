@@ -66,6 +66,7 @@ type Notice = { kind: "success" | "error"; message: string } | null
 
 type Props = {
   mode: "admin" | "teacher"
+  initialCategory?: DriveCategoryId
   initial: DriveDashboardData & {
     imageKit?: { configured: boolean; missing: string[]; files: ImageKitAsset[] }
   }
@@ -109,13 +110,15 @@ async function apiRequest(url: string, init: RequestInit): Promise<{ ok: true } 
   return (body ?? { ok: true }) as { ok: true } & Record<string, unknown>
 }
 
-export function MediaLibrary({ mode, initial, flash, actor }: Props) {
+export function MediaLibrary({ mode, initialCategory, initial, flash, actor }: Props) {
   const router = useRouter()
   const [notice, setNotice] = useState<Notice>(flash)
   const [busy, setBusy] = useState<string | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [uploadCategory, setUploadCategory] = useState<DriveCategoryId | "">(
-    actor.allowedCategories[0] ?? ""
+    initialCategory && actor.allowedCategories.includes(initialCategory)
+      ? initialCategory
+      : actor.allowedCategories[0] ?? ""
   )
   const [visibility, setVisibility] = useState<DriveVisibility>("institutional")
   const [title, setTitle] = useState("")
@@ -358,6 +361,13 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
   }
 
   async function copyLink(file: PublicDriveFile) {
+    if (file.category === "downloads") {
+      setNotice({
+        kind: "error",
+        message: "ডাউনলোড ফাইলের লিংক ডাউনলোড ম্যানেজমেন্টে প্রকাশিত নথি থেকে ব্যবহার করুন।",
+      })
+      return
+    }
     if (file.visibility !== "public" || file.publicationStatus !== "published" || !file.sharingUrl) {
       setNotice({
         kind: "error",
@@ -546,7 +556,11 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                 ক্যাটাগরি
                 <select
                   value={uploadCategory}
-                  onChange={(event) => setUploadCategory(event.target.value as DriveCategoryId)}
+                  onChange={(event) => {
+                    const category = event.target.value as DriveCategoryId
+                    setUploadCategory(category)
+                    if (category === "downloads") setVisibility("institutional")
+                  }}
                   disabled={busy !== null}
                   className="w-full cursor-pointer rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none disabled:opacity-60"
                 >
@@ -566,12 +580,17 @@ export function MediaLibrary({ mode, initial, flash, actor }: Props) {
                   disabled={busy !== null}
                   className="w-full cursor-pointer rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none disabled:opacity-60"
                 >
-                  {actor.canPublish ? (
+                  {actor.canPublish && uploadCategory !== "downloads" ? (
                     <option value="public">পাবলিক (ওয়েবসাইটে উন্মুক্ত)</option>
                   ) : null}
                   <option value="institutional">প্রাতিষ্ঠানিক (লগইন প্রয়োজন)</option>
                   <option value="private">ব্যক্তিগত (নিজের জন্য)</option>
                 </select>
+                {uploadCategory === "downloads" ? (
+                  <span className="text-[11px] font-normal text-admin-outline">
+                    ডাউনলোড নথির প্রকাশনা ডাউনলোড ব্যবস্থাপনা থেকে নিয়ন্ত্রণ করুন।
+                  </span>
+                ) : null}
               </label>
 
               {!useImageKitForUpload ? (

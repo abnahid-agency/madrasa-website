@@ -7,30 +7,25 @@ import {
   AlignRight,
   Bold,
   Eye,
-  FileText,
   Heading1,
   Heading2,
   Italic,
-  Library,
   List,
   ListOrdered,
-  LoaderCircle,
   Pencil,
   Quote,
-  Trash2,
-  Upload,
   X,
 } from "lucide-react"
+import { formatFileSize } from "@/lib/drive/categories"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import TextAlign from "@tiptap/extension-text-align"
-import { NOTICE_CATEGORIES } from "@/lib/mock-data/notice-meta"
 import {
-  fileKind,
-  formatFileSize,
-  NOTICE_ATTACHMENT_MIME_TYPES,
-  type PublicDriveFile,
-} from "@/lib/drive/categories"
+  DriveFileAttachmentPicker,
+  type DriveFileSelection,
+} from "@/components/admin/drive-file-attachment-picker"
+import { NOTICE_ATTACHMENT_MIME_TYPES } from "@/lib/drive/categories"
+import { NOTICE_CATEGORIES } from "@/lib/mock-data/notice-meta"
 import type {
   Notice,
   NoticeInput,
@@ -50,17 +45,6 @@ const LANGUAGES: { value: NoticeLanguage; label: string }[] = [
   { value: "en", label: "English" },
   { value: "both", label: "বাংলা ও English" },
 ]
-
-type AttachmentChoice = Pick<
-  PublicDriveFile,
-  "id" | "name" | "title" | "mimeType" | "size" | "thumbnailLink"
->
-
-type MediaResponse = {
-  files?: PublicDriveFile[]
-  maxUploadMb?: number
-  error?: string
-}
 
 function toLocalInputValue(iso?: string): string {
   if (!iso) return ""
@@ -112,7 +96,7 @@ const inputClass =
 const toolbarButtonClass =
   "rounded-md p-2 text-admin-on-surface-variant transition-colors hover:bg-admin-surface-container disabled:opacity-40"
 
-function asAttachmentChoice(notice?: Notice | null): AttachmentChoice | null {
+function asAttachmentChoice(notice?: Notice | null): DriveFileSelection | null {
   const attachment = notice?.attachment
   if (!attachment?.fileId) return null
   return {
@@ -121,7 +105,6 @@ function asAttachmentChoice(notice?: Notice | null): AttachmentChoice | null {
     title: attachment.name,
     mimeType: attachment.mimeType ?? "application/pdf",
     size: null,
-    thumbnailLink: null,
   }
 }
 
@@ -138,13 +121,7 @@ export function NoticeFormModal({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [pickerLoading, setPickerLoading] = useState(false)
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [pickerFiles, setPickerFiles] = useState<PublicDriveFile[]>([])
-  const [pickerQuery, setPickerQuery] = useState("")
-  const [pickerType, setPickerType] = useState<"all" | "pdf" | "image">("all")
-  const [maxUploadMb, setMaxUploadMb] = useState(20)
-  const [attachment, setAttachment] = useState<AttachmentChoice | null>(() =>
+  const [attachment, setAttachment] = useState<DriveFileSelection | null>(() =>
     asAttachmentChoice(editing)
   )
   const [showPreview, setShowPreview] = useState(false)
@@ -169,59 +146,11 @@ export function NoticeFormModal({
     setForm((current) => ({ ...current, [key]: value }))
   }
 
-  function selectAttachment(file: AttachmentChoice | null) {
+  function selectAttachment(file: DriveFileSelection | null) {
     setAttachment(file)
     set("attachmentFileId", file?.id ?? null)
     set("attachmentName", file?.name ?? "")
     set("attachmentSize", file ? formatFileSize(file.size) : "")
-  }
-
-  async function openMediaPicker() {
-    setPickerLoading(true)
-    setError(null)
-    try {
-      const response = await fetch("/api/drive/files", { cache: "no-store" })
-      const result = (await response.json()) as MediaResponse
-      if (!response.ok) throw new Error(result.error || "মিডিয়া লাইব্রেরি লোড করা যায়নি।")
-      setPickerFiles(result.files ?? [])
-      setMaxUploadMb(result.maxUploadMb ?? 20)
-      setPickerOpen(true)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "মিডিয়া লাইব্রেরি লোড করা যায়নি।")
-    } finally {
-      setPickerLoading(false)
-    }
-  }
-
-  async function uploadAttachment(file: File | undefined) {
-    if (!file) return
-    if (!NOTICE_ATTACHMENT_MIME_TYPES.some((mimeType) => mimeType === file.type)) {
-      setError("শুধু PDF, JPG, PNG, WebP ও GIF ফাইল সংযুক্ত করা যাবে।")
-      return
-    }
-    if (file.size > maxUploadMb * 1024 * 1024) {
-      setError(`ফাইলটি ${maxUploadMb} MB সীমার চেয়ে বড়।`)
-      return
-    }
-
-    setUploading(true)
-    setError(null)
-    try {
-      const data = new FormData()
-      data.set("file", file)
-      data.set("category", "notices")
-      data.set("visibility", "institutional")
-      const response = await fetch("/api/drive/files", { method: "POST", body: data })
-      const result = (await response.json()) as { file?: PublicDriveFile; error?: string }
-      if (!response.ok || !result.file) {
-        throw new Error(result.error || "ফাইল আপলোড করা যায়নি।")
-      }
-      selectAttachment(result.file)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "ফাইল আপলোড করা যায়নি।")
-    } finally {
-      setUploading(false)
-    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -253,18 +182,6 @@ export function NoticeFormModal({
     }
   }
 
-  const filteredFiles = pickerFiles.filter((file) => {
-    const needle = pickerQuery.trim().toLowerCase()
-    if (needle && !`${file.title} ${file.name}`.toLowerCase().includes(needle)) return false
-    const kind = fileKind(file.mimeType)
-    if (pickerType === "pdf" && kind !== "pdf") return false
-    if (pickerType === "image" && kind !== "image") return false
-    return true
-  })
-
-  const attachmentUrl = attachment
-    ? `/api/drive/files/${encodeURIComponent(attachment.id)}/content`
-    : null
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-5"
@@ -437,94 +354,15 @@ export function NoticeFormModal({
             </div>
           </section>
 
-          <section aria-labelledby="notice-attachment-heading">
-            <div>
-              <h3 id="notice-attachment-heading" className="text-sm font-bold text-admin-on-surface">
-                সংযুক্তি
-              </h3>
-              <p className="mt-1 text-xs text-admin-outline">
-                PDF, JPG, PNG অথবা WebP · সর্বোচ্চ {maxUploadMb} MB
-              </p>
-            </div>
-            <div className="mt-3 rounded-xl border border-dashed border-admin-outline-variant bg-admin-surface-container-low/50 p-4">
-              <div className="flex flex-wrap gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-admin-primary px-3 py-2 text-xs font-semibold text-admin-on-primary hover:bg-admin-primary-container">
-                  {uploading ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                  ) : (
-                    <Upload className="h-4 w-4" aria-hidden />
-                  )}
-                  {uploading ? "আপলোড হচ্ছে…" : attachment ? "নতুন ফাইল দিয়ে বদলান" : "ফাইল আপলোড"}
-                  <input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,application/pdf,image/jpeg,image/png,image/webp,image/gif"
-                    className="sr-only"
-                    disabled={uploading}
-                    onChange={(event) => {
-                      void uploadAttachment(event.target.files?.[0])
-                      event.currentTarget.value = ""
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void openMediaPicker()}
-                  disabled={pickerLoading}
-                  className="inline-flex items-center gap-2 rounded-lg border border-admin-outline-variant bg-admin-surface-container-lowest px-3 py-2 text-xs font-semibold text-admin-on-surface hover:bg-admin-surface-container disabled:opacity-60"
-                >
-                  {pickerLoading ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                  ) : (
-                    <Library className="h-4 w-4" aria-hidden />
-                  )}
-                  মিডিয়া লাইব্রেরি থেকে বাছাই
-                </button>
-              </div>
-
-              {attachment ? (
-                <div className="mt-4 grid gap-4 rounded-lg border border-admin-outline-variant bg-admin-surface-container-lowest p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {fileKind(attachment.mimeType) === "image" && attachmentUrl ? (
-                      <img
-                        src={attachmentUrl}
-                        alt={attachment.name}
-                        className="h-16 w-20 shrink-0 rounded-md border border-admin-outline-variant object-cover"
-                      />
-                    ) : (
-                      <span className="grid h-16 w-16 shrink-0 place-items-center rounded-md bg-admin-surface-container text-admin-secondary">
-                        <FileText className="h-7 w-7" aria-hidden />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-admin-on-surface">{attachment.name}</p>
-                      <p className="mt-1 text-xs text-admin-outline">
-                        {fileKind(attachment.mimeType) === "pdf" ? "PDF ডকুমেন্ট" : "ছবি"}
-                        {attachment.size !== null ? ` · ${formatFileSize(attachment.size)}` : ""}
-                      </p>
-                      {attachmentUrl ? (
-                        <a href={attachmentUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-admin-primary underline">
-                          ফাইল খুলুন
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => selectAttachment(null)}
-                    className="inline-flex items-center justify-center gap-1.5 self-start rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                    সরান
-                  </button>
-                  {fileKind(attachment.mimeType) === "pdf" && attachmentUrl ? (
-                    <iframe
-                      title={`PDF preview: ${attachment.name}`}
-                      src={attachmentUrl}
-                      className="h-80 w-full rounded-md border border-admin-outline-variant sm:col-span-2"
-                    />
-                  ) : null}
-                </div>
-              ) : form.attachmentName ? (
+          <div>
+            <DriveFileAttachmentPicker
+              category="notices"
+              value={attachment}
+              onChange={selectAttachment}
+              onUploadingChange={setUploading}
+              allowedMimeTypes={NOTICE_ATTACHMENT_MIME_TYPES}
+            />
+            {!attachment && form.attachmentName ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-admin-surface-container-lowest px-3 py-2 text-xs text-admin-outline">
                   <span>
                     পুরোনো সংযুক্তির নাম: {form.attachmentName} — এটি মিডিয়া লাইব্রেরির ফাইল নয়।
@@ -541,9 +379,8 @@ export function NoticeFormModal({
                     সরান
                   </button>
                 </div>
-              ) : null}
-            </div>
-          </section>
+            ) : null}
+          </div>
 
           <section aria-labelledby="notice-publication-heading">
             <h3 id="notice-publication-heading" className="text-sm font-bold text-admin-on-surface">
@@ -614,93 +451,6 @@ export function NoticeFormModal({
           </div>
         </form>
 
-        {pickerOpen ? (
-          <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-5">
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="মিডিয়া লাইব্রেরি"
-              className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-2xl bg-admin-surface-container-lowest shadow-2xl sm:rounded-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-admin-outline-variant px-4 py-3">
-                <div>
-                  <h3 className="font-semibold text-admin-on-surface">মিডিয়া লাইব্রেরি</h3>
-                  <p className="mt-0.5 text-xs text-admin-outline">নোটিশ ক্যাটাগরির আপলোড করা ফাইল</p>
-                </div>
-                <button type="button" aria-label="বন্ধ করুন" onClick={() => setPickerOpen(false)} className="rounded-md p-2 hover:bg-admin-surface-container-low">
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-              <div className="grid gap-2 border-b border-admin-outline-variant p-3 sm:grid-cols-[1fr_150px]">
-                <input
-                  value={pickerQuery}
-                  onChange={(event) => setPickerQuery(event.target.value)}
-                  placeholder="ফাইলের নাম দিয়ে খুঁজুন"
-                  className="rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-sm"
-                  aria-label="মিডিয়া খুঁজুন"
-                />
-                <select
-                  value={pickerType}
-                  onChange={(event) => setPickerType(event.target.value as typeof pickerType)}
-                  className="rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-sm"
-                  aria-label="ফাইলের ধরন"
-                >
-                  <option value="all">সব ফাইল</option>
-                  <option value="pdf">PDF</option>
-                  <option value="image">ছবি</option>
-                </select>
-              </div>
-              <div className="min-h-40 flex-1 overflow-y-auto p-3">
-                {filteredFiles.length ? (
-                  <ul className="grid gap-2 sm:grid-cols-2">
-                    {filteredFiles.map((file) => {
-                      const kind = fileKind(file.mimeType)
-                      const source = `/api/drive/files/${encodeURIComponent(file.id)}/content`
-                      return (
-                        <li key={file.id}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              selectAttachment(file)
-                              setPickerOpen(false)
-                            }}
-                            className="flex w-full items-center gap-3 rounded-lg border border-admin-outline-variant p-2.5 text-left hover:border-admin-primary hover:bg-admin-surface-container-low"
-                          >
-                            {kind === "image" ? (
-                              <img src={source} alt="" className="h-14 w-16 shrink-0 rounded object-cover" />
-                            ) : (
-                              <span className="grid h-14 w-16 shrink-0 place-items-center rounded bg-admin-surface-container text-admin-secondary">
-                                <FileText className="h-6 w-6" aria-hidden />
-                              </span>
-                            )}
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-semibold text-admin-on-surface">{file.name}</span>
-                              <span className="mt-1 block text-xs text-admin-outline">
-                                {kind === "pdf" ? "PDF" : kind === "image" ? "ছবি" : file.mimeType}
-                                {file.size !== null ? ` · ${formatFileSize(file.size)}` : ""}
-                              </span>
-                            </span>
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : (
-                  <div className="flex min-h-40 flex-col items-center justify-center text-center">
-                    <FileText className="h-8 w-8 text-admin-outline" aria-hidden />
-                    <p className="mt-2 text-sm font-medium text-admin-on-surface">কোনো ফাইল পাওয়া যায়নি</p>
-                    <p className="mt-1 text-xs text-admin-outline">অন্য অনুসন্ধান বা ফাইলের ধরন বেছে নিন।</p>
-                  </div>
-                )}
-              </div>
-              <div className="flex justify-end border-t border-admin-outline-variant p-3">
-                <button type="button" onClick={() => setPickerOpen(false)} className="rounded-lg border border-admin-outline-variant px-3 py-2 text-xs font-semibold text-admin-on-surface-variant">
-                  বন্ধ করুন
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </div>
     </div>
   )

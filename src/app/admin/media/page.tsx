@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { MediaLibrary } from "@/components/media/media-library"
 import { getDriveActor } from "@/lib/drive/auth"
+import { isDriveCategoryId } from "@/lib/drive/categories"
 import { getDriveDashboard } from "@/lib/drive/service"
 import { getImageKitLibraryData } from "@/lib/imagekit/service"
 
@@ -15,7 +16,7 @@ export const instant = false
 export default async function AdminMediaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ connected?: string; driveError?: string; account?: string }>
+  searchParams: Promise<{ connected?: string; driveError?: string; account?: string; category?: string }>
 }) {
   const actor = await getDriveActor()
   if (!actor) redirect("/login")
@@ -25,6 +26,10 @@ export default async function AdminMediaPage({
     searchParams,
     getImageKitLibraryData(actor),
   ])
+  const initialCategory =
+    params.category && isDriveCategoryId(params.category) && actor.allowedCategories.includes(params.category)
+      ? params.category
+      : undefined
 
   const flash = params.driveError
     ? { kind: "error" as const, message: params.driveError }
@@ -46,6 +51,7 @@ export default async function AdminMediaPage({
       />
       <MediaLibrary
         mode="admin"
+        initialCategory={initialCategory}
         initial={{ ...data, imageKit }}
         flash={flash}
         actor={{

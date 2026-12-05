@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { assertCategoryAllowed, canAccessRecord, requireDriveActor } from "@/lib/drive/auth"
 import {
+  DRIVE_ALLOWED_MIME,
+  DRIVE_CATEGORIES,
   isDriveCategoryId,
   NOTICE_ATTACHMENT_MIME_TYPES,
   toPublicDriveFile,
@@ -19,18 +21,27 @@ import { DriveIntegrationError } from "@/lib/drive/client"
 import { getDriveConnectionStatus, uploadFile } from "@/lib/drive/service"
 import { listDriveFileRecords } from "@/lib/drive/store"
 
-/** List selectable notice attachments for authorized notice editors. */
-export async function GET() {
+/** List selectable Drive files for an authorized category editor. */
+export async function GET(request: Request) {
   try {
     const actor = await requireDriveActor()
-    assertCategoryAllowed(actor, "notices")
+    const requestedCategory = new URL(request.url).searchParams.get("category") ?? "notices"
+    if (!isDriveCategoryId(requestedCategory)) {
+      throw new DriveIntegrationError("CATEGORY_REQUIRED", "Choose a valid file category.", 400)
+    }
+    const category: DriveCategoryId = requestedCategory
+    assertCategoryAllowed(actor, category)
+    const allowedMimeTypes =
+      category === "notices"
+        ? NOTICE_ATTACHMENT_MIME_TYPES
+        : DRIVE_ALLOWED_MIME[DRIVE_CATEGORIES[category].kind]
 
     const files: PublicDriveFile[] = (await listDriveFileRecords())
       .filter(
         (record) =>
           canAccessRecord(actor, record) &&
-          record.category === "notices" &&
-          NOTICE_ATTACHMENT_MIME_TYPES.some((mimeType) => mimeType === record.mimeType)
+          record.category === category &&
+          allowedMimeTypes.includes(record.mimeType)
       )
       .map(toPublicDriveFile)
 

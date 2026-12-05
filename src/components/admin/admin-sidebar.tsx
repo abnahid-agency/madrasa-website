@@ -57,7 +57,7 @@ function buildGroups(role: AdminRoleId, draftCount: number): NavGroup[] {
       items: [
         { label: "নোটিশ", href: "/admin/notices", icon: Megaphone, permission: "content", badge: draftCount },
         { label: "পোস্টসমূহ", href: "/admin/posts", icon: Images, permission: "content" },
-        { label: "ডাউনলোড শাখা", icon: Download, permission: "content", disabled: true },
+        { label: "ডাউনলোড ব্যবস্থাপনা", href: "/admin/downloads", icon: Download, permission: "content" },
         { label: "অনুদান", href: "/admin/donation", icon: FolderOpen, permission: "content" },
       ],
     },

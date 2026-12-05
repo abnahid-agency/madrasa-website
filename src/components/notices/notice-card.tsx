@@ -1,9 +1,10 @@
 "use client"
 
 import { T, useLanguage } from "@/components/language-provider"
-import { formatBnDateWithoutYear, isDateWithinDays } from "@/lib/bn-format"
+import { NoticeAttachmentDisplay } from "@/components/notices/notice-attachment"
+import { formatBnDate, formatBnDateWithoutYear, isDateWithinDays } from "@/lib/bn-format"
 import type { Notice } from "@/lib/mock-data/types"
-import { Download, Pin } from "lucide-react"
+import { Download, Pin, X } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 
 function isAvailablePdf(notice: Notice): boolean {
@@ -180,7 +181,60 @@ export function NoticeCard({
         </div>
       </div>
 
-      {/* Keep your existing Notice Details Modal here, unchanged */}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        onCancel={() => setIsOpen(false)}
+        onClose={() => setIsOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setIsOpen(false)
+        }}
+        className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-0 text-slate-800 shadow-xl backdrop:bg-black/50"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <p className="text-xs text-slate-500">{notice.memoNo}</p>
+            <h2 id={titleId} className="mt-1 break-words text-base font-semibold">
+              {title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsOpen(false)}
+            aria-label={lang === "en" ? "Close notice details" : "বিস্তারিত বন্ধ করুন"}
+            className="shrink-0 rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="px-4 py-4 sm:px-5">
+          <p className="mb-3 text-xs text-slate-500">
+            <T t={{ bn: "প্রকাশের তারিখ", en: "Published" }} />
+            {": "}
+            {formatBnDate(publishedAt)}
+          </p>
+
+          {notice.body ? (
+            <div
+              className="notice-content break-words text-sm leading-7 text-slate-700 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_h1]:my-3 [&_h1]:text-xl [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:my-2 [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:my-2 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:my-2 [&_ul]:list-disc"
+              dangerouslySetInnerHTML={{ __html: notice.body }}
+            />
+          ) : (
+            <p className="text-sm text-slate-500">
+              <T t={{ bn: "কোনো বিবরণ যোগ করা হয়নি।", en: "No details have been added." }} />
+            </p>
+          )}
+
+          {notice.attachment ? (
+            <NoticeAttachmentDisplay
+              attachment={notice.attachment}
+              previewUrl={previewUrl}
+              downloadUrl={downloadUrl}
+            />
+          ) : null}
+        </div>
+      </dialog>
     </li>
   )
 }

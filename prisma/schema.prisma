@@ -30,6 +30,11 @@ enum PostStatus {
   ARCHIVED
 }
 
+enum DownloadStatus {
+  DRAFT
+  PUBLISHED
+}
+
 model Event {
   id              String        @id @default(cuid())
   slug            String        @unique
@@ -190,8 +195,8 @@ model DriveFolder {
 }
 
 model DriveFile {
-  id                 String    @id
-  driveFileId        String    @unique
+  id                 String             @id
+  driveFileId        String             @unique
   name               String
   originalName       String?
   storedName         String?
@@ -213,10 +218,67 @@ model DriveFile {
   updatedAt          DateTime
   deletedAt          DateTime?
   noticeAttachments  Notice[]
+  downloadDocuments  DownloadDocument[]
 
   @@index([category])
   @@index([ownerId])
   @@index([deletedAt])
+}
+
+model DownloadCategory {
+  id            String             @id @default(cuid())
+  slug          String             @unique
+  nameBn        String
+  nameEn        String?
+  descriptionBn String?            @db.Text
+  descriptionEn String?            @db.Text
+  displayOrder  Int                @default(0)
+  isActive      Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  documents     DownloadDocument[]
+
+  @@index([isActive, displayOrder])
+}
+
+model SchoolClass {
+  id           String             @id @default(cuid())
+  slug         String             @unique
+  nameBn       String
+  nameEn       String?
+  displayOrder Int                @default(0)
+  isActive     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  documents    DownloadDocument[]
+
+  @@index([isActive, displayOrder])
+}
+
+model DownloadDocument {
+  id            String           @id @default(cuid())
+  slug          String           @unique
+  titleBn       String
+  titleEn       String?
+  descriptionBn String?          @db.Text
+  descriptionEn String?          @db.Text
+  categoryId    String
+  classId       String?
+  driveFileId   String
+  publishedAt   DateTime?
+  status        DownloadStatus   @default(DRAFT)
+  isFeatured    Boolean          @default(false)
+  displayOrder  Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  category      DownloadCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  schoolClass   SchoolClass?     @relation(fields: [classId], references: [id], onDelete: Restrict)
+  driveFile     DriveFile        @relation(fields: [driveFileId], references: [id], onDelete: Restrict)
+
+  @@index([status, publishedAt])
+  @@index([categoryId, displayOrder])
+  @@index([classId, displayOrder])
+  @@index([driveFileId])
 }
 
 model ImageKitAsset {

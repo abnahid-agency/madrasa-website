@@ -457,21 +457,26 @@ export function MediaTable({
                               <ActionButton label="ডাউনলোড" href={`/api/drive/files/${row.source.id}/content?download=1`}>
                                 <Download className="h-3.5 w-3.5" aria-hidden />
                               </ActionButton>
-                              <ActionButton
-                                label="শেয়ারিং লিংক কপি"
-                                onClick={() => onCopyDriveLink(row.source)}
-                                disabled={row.source.visibility !== "public" || row.source.publicationStatus !== "published"}
-                              >
-                                <Copy className="h-3.5 w-3.5" aria-hidden />
-                              </ActionButton>
-                              {row.source.visibility === "public" &&
+                              {row.source.category !== "downloads" ? (
+                                <ActionButton
+                                  label="শেয়ারিং লিংক কপি"
+                                  onClick={() => onCopyDriveLink(row.source)}
+                                  disabled={row.source.visibility !== "public" || row.source.publicationStatus !== "published"}
+                                >
+                                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                                </ActionButton>
+                              ) : null}
+                              {row.source.category !== "downloads" &&
+                              row.source.visibility === "public" &&
                               row.source.publicationStatus === "published" &&
                               row.source.sharingUrl ? (
                                 <ActionButton label="Google Drive-এ খুলুন" href={row.source.sharingUrl} external>
                                   <Link2 className="h-3.5 w-3.5" aria-hidden />
                                 </ActionButton>
                               ) : null}
-                              {canPublish ? (
+                              {canPublish &&
+                              (row.source.category !== "downloads" ||
+                                row.source.publicationStatus === "published") ? (
                                 <ActionButton
                                   label={row.source.publicationStatus === "published" ? "প্রকাশ বাতিল" : "প্রকাশ করুন"}
                                   onClick={() => onPublish(row.source)}
