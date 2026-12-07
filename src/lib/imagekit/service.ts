@@ -340,10 +340,12 @@ export async function deleteImageKitAsset(actor: DriveActor, id: string): Promis
   if (actor.kind !== "admin" || (!actor.isSuperAdmin && row.ownerId !== actor.id)) {
     throw new ImageKitServiceError("IMAGEKIT_FORBIDDEN", "Only the uploader or a super admin can delete this image.", 403)
   }
-  const teacherReferences = await prisma.teacher.count({
-    where: { photoKey: row.id, photoProvider: "imagekit" },
-  })
-  const [postFeaturedReferences, postGalleryReferences] = await Promise.all([
+  const [teacherReferences, administrativeProfileReferences, boardMemberReferences, postFeaturedReferences, postGalleryReferences] = await Promise.all([
+    prisma.teacher.count({
+      where: { photoKey: row.id, photoProvider: "imagekit" },
+    }),
+    prisma.administrativeProfile.count({ where: { photoAssetId: row.id } }),
+    prisma.governingBoardMember.count({ where: { photoAssetId: row.id } }),
     prisma.post.count({
       where: { OR: [{ featuredAssetId: row.id }, { featuredImageUrl: row.url }] },
     }),
@@ -351,7 +353,13 @@ export async function deleteImageKitAsset(actor: DriveActor, id: string): Promis
       where: { OR: [{ assetId: row.id }, { url: row.url }] },
     }),
   ])
-  if (teacherReferences > 0 || postFeaturedReferences > 0 || postGalleryReferences > 0) {
+  if (
+    teacherReferences > 0 ||
+    administrativeProfileReferences > 0 ||
+    boardMemberReferences > 0 ||
+    postFeaturedReferences > 0 ||
+    postGalleryReferences > 0
+  ) {
     throw new ImageKitServiceError("IMAGEKIT_FILE_IN_USE", "Remove this image from all published content before deleting it.", 409)
   }
 

@@ -8,6 +8,7 @@
 
 export const DRIVE_CATEGORY_IDS = [
   "teachers.profiles",
+  "administration.profiles",
   "teachers.documents",
   "notices",
   "academic.syllabus",
@@ -38,6 +39,12 @@ export const DRIVE_CATEGORIES: Record<DriveCategoryId, DriveCategory> = {
     id: "teachers.profiles",
     label: { bn: "শিক্ষক — প্রোফাইল ছবি", en: "Teachers — Profiles" },
     path: ["Teachers", "Profiles"],
+    kind: "image",
+  },
+  "administration.profiles": {
+    id: "administration.profiles",
+    label: { bn: "প্রশাসন — প্রোফাইল ছবি", en: "Administration — Profiles" },
+    path: ["Administration", "Profiles"],
     kind: "image",
   },
   "teachers.documents": {

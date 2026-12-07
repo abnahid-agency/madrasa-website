@@ -3,9 +3,10 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useSyncExternalStore } from "react"
 import { Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, Search } from "lucide-react"
 import { institution } from "@/data/institution/institution"
+import { t, type LocalizedText } from "@/lib/i18n"
+import { useAdminLanguage } from "./admin-language-provider"
 
 /**
  * Dedicated admin topbar — belongs to the dashboard system, never to the
@@ -25,46 +26,16 @@ type AdminTopbarProps = {
   logoutAction: () => Promise<void>
 }
 
-const LANG_KEY = "ghdm-admin-lang"
-
-/**
- * Visual language preference, stored in localStorage. Exposed through
- * useSyncExternalStore so it works as a plain external system (no effects).
- * The admin UI itself is Bengali-first; this currently only switches the
- * toggle's pressed state.
- */
-type Lang = "bn" | "en"
-const langListeners = new Set<() => void>()
-
-function subscribeLang(callback: () => void) {
-  langListeners.add(callback)
-  window.addEventListener("storage", callback)
-  return () => {
-    langListeners.delete(callback)
-    window.removeEventListener("storage", callback)
-  }
-}
-
-function getLangSnapshot(): Lang {
-  return window.localStorage.getItem(LANG_KEY) === "en" ? "en" : "bn"
-}
-
-function getLangServerSnapshot(): Lang {
-  return "bn"
-}
-
-function writeLang(next: Lang) {
-  window.localStorage.setItem(LANG_KEY, next)
-  langListeners.forEach((listener) => listener())
-}
-
 /** Breadcrumb labels for the admin routes (client-side, pathname-derived). */
-const SECTION_LABELS: { prefix: string; label: string }[] = [
-  { prefix: "/admin/notices", label: "নোটিশ" },
-  { prefix: "/admin/events", label: "ইভেন্ট" },
-  { prefix: "/admin/posts", label: "পোস্ট ও গ্যালারি" },
-  { prefix: "/admin/donation", label: "অনুদান" },
-  { prefix: "/admin", label: "ড্যাশবোর্ড" },
+const SECTION_LABELS: { prefix: string; label: LocalizedText }[] = [
+  { prefix: "/admin/notices", label: { bn: "নোটিশ", en: "Notices" } },
+  { prefix: "/admin/events", label: { bn: "ইভেন্ট", en: "Events" } },
+  { prefix: "/admin/posts", label: { bn: "পোস্ট ও গ্যালারি", en: "Posts & Gallery" } },
+  { prefix: "/admin/donation", label: { bn: "অনুদান", en: "Donations" } },
+  { prefix: "/admin/administration", label: { bn: "প্রশাসনিক", en: "Administration" } },
+  { prefix: "/admin/downloads", label: { bn: "ডাউনলোড ব্যবস্থাপনা", en: "Downloads" } },
+  { prefix: "/admin/teachers", label: { bn: "শিক্ষক ও কর্মকর্তা", en: "Teachers & Staff" } },
+  { prefix: "/admin", label: { bn: "ড্যাশবোর্ড", en: "Dashboard" } },
 ]
 
 export function AdminTopbar({
@@ -75,15 +46,11 @@ export function AdminTopbar({
   onNavigate,
   logoutAction,
 }: AdminTopbarProps) {
-  const lang = useSyncExternalStore(subscribeLang, getLangSnapshot, getLangServerSnapshot)
+  const { lang, setLang } = useAdminLanguage()
   const pathname = usePathname()
   const section =
     SECTION_LABELS.find((item) => pathname === item.prefix || pathname.startsWith(`${item.prefix}/`)) ??
     SECTION_LABELS[SECTION_LABELS.length - 1]
-
-  function switchLang(next: Lang) {
-    writeLang(next)
-  }
 
   return (
     <header
@@ -96,7 +63,11 @@ export function AdminTopbar({
         {/* Sidebar toggles: drawer trigger on mobile, dock toggle on desktop */}
         <button
           type="button"
-          aria-label={sidebarOpen ? "সাইডবার টগল করুন" : "সাইডবার খুলুন"}
+          aria-label={
+            sidebarOpen
+              ? t({ bn: "সাইডবার টগল করুন", en: "Toggle sidebar" }, lang)
+              : t({ bn: "সাইডবার খুলুন", en: "Open sidebar" }, lang)
+          }
           onClick={onToggleSidebar}
           className="shrink-0 rounded-lg border border-admin-outline-variant/40 p-2 text-admin-on-surface-variant transition-colors hover:bg-admin-surface-container-low hover:text-admin-on-surface"
         >
@@ -106,7 +77,7 @@ export function AdminTopbar({
 
         {/* Current page breadcrumb */}
         <nav
-          aria-label="ব্রেডক্রাম্ব"
+          aria-label={t({ bn: "ব্রেডক্রাম্ব", en: "Breadcrumb" }, lang)}
           className="hidden min-w-0 shrink items-center gap-1.5 text-label-md text-admin-outline md:flex"
         >
           <Link
@@ -114,11 +85,11 @@ export function AdminTopbar({
             onNavigate={() => onNavigate("/admin")}
             className="whitespace-nowrap transition-colors hover:text-admin-primary"
           >
-            অ্যাডমিন
+            {t({ bn: "অ্যাডমিন", en: "Admin" }, lang)}
           </Link>
           <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="truncate whitespace-nowrap font-semibold text-admin-on-surface-variant">
-            {section.label}
+            {t(section.label, lang)}
           </span>
         </nav>
 
@@ -127,7 +98,8 @@ export function AdminTopbar({
           <Search className="absolute left-3 h-4 w-4 text-admin-outline" aria-hidden />
           <input
             type="text"
-            placeholder="পাতা ও নোটিশ খুঁজুন…"
+            placeholder={t({ bn: "পাতা ও নোটিশ খুঁজুন…", en: "Search pages and notices…" }, lang)}
+            aria-label={t({ bn: "পাতা ও নোটিশ খুঁজুন", en: "Search pages and notices" }, lang)}
             tabIndex={-1}
             className="w-full rounded-lg border border-admin-outline-variant/40 bg-admin-surface-container-lowest py-1.5 pr-12 pl-9 text-body-sm text-admin-on-surface placeholder:text-admin-outline focus:border-admin-primary focus:bg-admin-surface-container-lowest focus:ring-1 focus:ring-admin-primary focus:outline-none"
             readOnly
@@ -144,13 +116,13 @@ export function AdminTopbar({
         <div
           className="flex items-center rounded-lg border border-admin-outline-variant/40 bg-admin-surface-container-high p-0.5"
           role="group"
-          aria-label="ভাষা নির্বাচন"
+          aria-label={t({ bn: "ভাষা নির্বাচন", en: "Select language" }, lang)}
         >
           {(["bn", "en"] as const).map((option) => (
             <button
               key={option}
               type="button"
-              onClick={() => switchLang(option)}
+              onClick={() => setLang(option)}
               aria-pressed={lang === option}
               className={`rounded-md px-2.5 py-1 text-label-sm font-semibold transition-colors ${
                 lang === option
@@ -166,7 +138,8 @@ export function AdminTopbar({
         {/* Notifications (decorative until a real inbox exists) */}
         <button
           type="button"
-          aria-label="বিজ্ঞপ্তি"
+          aria-label={t({ bn: "বিজ্ঞপ্তি", en: "Notifications" }, lang)}
+          title={t({ bn: "বিজ্ঞপ্তি", en: "Notifications" }, lang)}
           className="relative shrink-0 rounded-full p-2 text-admin-on-surface-variant transition-colors hover:bg-admin-surface-container-low hover:text-admin-on-surface"
         >
           <Bell className="h-5 w-5" aria-hidden />
@@ -177,13 +150,13 @@ export function AdminTopbar({
         <div className="group relative ml-1 flex items-center gap-2 border-l border-admin-outline-variant/40 pl-2 sm:ml-1.5">
           <button
             type="button"
-            aria-label="অ্যাকাউন্ট মেনু"
+            aria-label={t({ bn: "অ্যাকাউন্ট মেনু", en: "Account menu" }, lang)}
             aria-haspopup="menu"
             className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1 transition-colors hover:bg-admin-surface-container-low"
           >
             <Image
               src={institution.logo}
-              alt={institution.logoAlt.bn}
+              alt={t(institution.logoAlt, lang)}
               width={32}
               height={32}
               className="h-8 w-8 shrink-0 rounded-full border border-admin-outline-variant object-contain p-0.5"
@@ -206,7 +179,7 @@ export function AdminTopbar({
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-admin-on-surface-variant transition-colors hover:bg-admin-error/10 hover:text-admin-error"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden />
-                  প্রস্থান করুন
+                  {t({ bn: "প্রস্থান করুন", en: "Log out" }, lang)}
                 </button>
               </form>
             </div>

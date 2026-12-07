@@ -4,7 +4,7 @@ import { GallerySection } from "@/components/home/gallery-section";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { InfoPanels } from "@/components/home/info-panels";
 import { InstitutionIntro } from "@/components/home/institution-intro";
-import { LeadershipCards } from "@/components/home/leadership-cards";
+import { LeadershipCards, LeadershipCardsFallback } from "@/components/home/leadership-cards";
 import { NoticeBoard } from "@/components/home/notice-board";
 import { NoticeTicker } from "@/components/home/notice-ticker";
 import { PostsSection } from "@/components/home/posts-section";
@@ -35,7 +35,9 @@ export default function HomePage() {
             {/* Left column */}
             <div className="flex min-w-0 flex-col gap-3.5">
               <InstitutionIntro />
-              <LeadershipCards />
+              <Suspense fallback={<LeadershipCardsFallback />}>
+                <LeadershipCards />
+              </Suspense>
               <InfoPanels />
             </div>
 

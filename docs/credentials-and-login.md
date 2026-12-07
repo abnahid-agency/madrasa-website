@@ -251,8 +251,23 @@ Public image uploads, including teacher profile photos, use ImageKit and do not 
 Drive OAuth connection. Configure `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, and
 `IMAGEKIT_URL_ENDPOINT` from the ImageKit dashboard; keep the private key server-only. Follow
 [`imagekit-integration.md`](./imagekit-integration.md) for setup and the required Prisma migration.
+Administrative profile photos use the separate `administration.profiles` ImageKit category.
 Google Drive remains in use for documents, private files, and uploads intentionally marked
 institutional or private.
+
+### Administrative CMS and English translation
+
+The `/admin/administration` CMS is available to `owner` and `super_admin` roles. Its additive
+`AdministrativePositionType` migration creates permanent principal/vice-principal rows and a
+separate repeatable governing-board member table. Review the migration and verify `DATABASE_URL`
+before applying it with `npm run db:migrate`; do not reset the database.
+
+The project’s bilingual display helper falls back to Bengali when an English field is blank. The
+repository had no Google Translate package or configured translation API before this feature. To
+generate a missing English designation or message on save, optionally configure
+`GOOGLE_TRANSLATE_API_KEY` with a Google Cloud Translation v2 API key. Existing/manual English
+values are not automatically replaced, and names are not sent for translation. Without this key,
+administrators can enter English manually and the site uses its existing Bengali fallback.
 
 ### `DRIVE_TOKEN_ENCRYPTION_KEY`
 
@@ -295,6 +310,7 @@ with `DATABASE_URL`, use the admin disconnect flow instead. Neither action delet
 | `IMAGEKIT_PUBLIC_KEY` | for public images | ImageKit upload public key | ImageKit dashboard |
 | `IMAGEKIT_PRIVATE_KEY` | for public images | server-only upload signing and file-management key | ImageKit dashboard |
 | `IMAGEKIT_URL_ENDPOINT` | for public images | HTTPS ImageKit URL endpoint | ImageKit dashboard |
+| `GOOGLE_TRANSLATE_API_KEY` | optional | generate missing English administrative designations/messages | Google Cloud Translation v2 |
 | `DATABASE_URL` | for PostgreSQL | institutional Drive metadata database | hosting database connection string |
 | `DRIVE_ROOT_FOLDER_NAME` | optional | Drive root folder name (default `Ghuradumbur Madrasa`) | your choice |
 | `DRIVE_MAX_UPLOAD_MB` | optional | upload size cap in MB (default `20`) | your choice |

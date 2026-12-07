@@ -4,6 +4,7 @@ const MB = 1024 * 1024
 
 export const IMAGEKIT_IMAGE_CATEGORIES = [
   "teachers.profiles",
+  "administration.profiles",
   "events.posters",
   "gallery",
 ] as const satisfies readonly DriveCategoryId[]
@@ -20,6 +21,11 @@ export const IMAGEKIT_CATEGORY_CONFIG: Record<
 > = {
   "teachers.profiles": {
     folder: "madrasa/teachers/profiles",
+    maxBytes: 8 * MB,
+    mimeTypes: ["image/jpeg", "image/png", "image/webp"],
+  },
+  "administration.profiles": {
+    folder: "madrasa/administration/profiles",
     maxBytes: 8 * MB,
     mimeTypes: ["image/jpeg", "image/png", "image/webp"],
   },

@@ -22,7 +22,7 @@ export type AdminRoleId =
   | "results_manager"
 
 /** Permission areas a role may operate in. */
-export type AdminPermission = "content" | "academic" | "manage"
+export type AdminPermission = "content" | "academic" | "administration" | "manage"
 
 export type AdminRoleMeta = {
   id: AdminRoleId
@@ -40,14 +40,14 @@ export const ADMIN_ROLES: Record<AdminRoleId, AdminRoleMeta> = {
     label: "মালিক",
     secretEnv: "ADMIN_OWNER_SECRET",
     homePath: "/admin",
-    permissions: ["content", "academic", "manage"],
+    permissions: ["content", "academic", "administration", "manage"],
   },
   super_admin: {
     id: "super_admin",
     label: "সুপার অ্যাডমিন",
     secretEnv: "ADMIN_SECRET",
     homePath: "/admin",
-    permissions: ["content", "academic", "manage"],
+    permissions: ["content", "academic", "administration", "manage"],
   },
   content_editor: {
     id: "content_editor",
@@ -93,6 +93,7 @@ const PERMISSION_ROUTES: Record<AdminPermission, string[]> = {
     "/admin/results",
     "/admin/media",
   ],
+  administration: ["/admin/administration"],
   manage: ["/admin", "/admin/users", "/admin/settings", "/admin/media"],
 }
 

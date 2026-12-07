@@ -35,6 +35,11 @@ enum DownloadStatus {
   PUBLISHED
 }
 
+enum AdministrativePositionType {
+  PRINCIPAL
+  VICE_PRINCIPAL
+}
+
 model Event {
   id              String        @id @default(cuid())
   slug            String        @unique
@@ -302,10 +307,53 @@ model ImageKitAsset {
   deletedAt        DateTime?
   featuredPosts    Post[]      @relation("PostFeaturedAsset")
   postImages       PostImage[]
+  administrativeProfiles AdministrativeProfile[]
+  governingBoardMembers GoverningBoardMember[]
 
   @@index([category])
   @@index([ownerId])
   @@index([deletedAt])
+}
+
+model AdministrativeProfile {
+  id              String                       @id @default(cuid())
+  positionType    AdministrativePositionType   @unique
+  nameBn          String
+  nameEn          String                       @default("")
+  designationBn   String                       @default("")
+  designationEn   String                       @default("")
+  photoUrl        String?
+  photoAssetId    String?
+  photoAsset      ImageKitAsset?               @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)
+  messageBn       String?                      @db.Text
+  messageEn       String?                      @db.Text
+  signatureBn     String?
+  signatureEn     String?
+  isActive        Boolean                      @default(true)
+  showOnHomepage  Boolean                      @default(true)
+  displayOrder    Int                          @default(0)
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+
+  @@index([isActive, showOnHomepage, displayOrder])
+}
+
+model GoverningBoardMember {
+  id              String         @id @default(cuid())
+  nameBn          String
+  nameEn          String         @default("")
+  designationBn   String         @default("")
+  designationEn   String         @default("")
+  photoUrl        String?
+  photoAssetId    String?
+  photoAsset      ImageKitAsset? @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)
+  isActive        Boolean        @default(true)
+  showOnHomepage  Boolean        @default(true)
+  displayOrder    Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([isActive, showOnHomepage, displayOrder])
 }
 
 model DriveAudit {
