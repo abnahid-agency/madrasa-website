@@ -1,9 +1,10 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useEffect } from "react"
 import { Loader2, Save } from "lucide-react"
 import { adminInputClass } from "@/components/admin/admin-form"
 import { updateOwnProfileAction, type ProfileState } from "@/app/admin/profile/actions"
+import { useAdminToast } from "@/components/admin/admin-toast"
 
 const initialState: ProfileState = { error: null, fieldErrors: {}, success: null }
 
@@ -13,20 +14,14 @@ export function ProfileForm({
   defaults: { name: string; username: string; mobile: string; email: string }
 }) {
   const [state, formAction, pending] = useActionState(updateOwnProfileAction, initialState)
+  const { toast } = useAdminToast()
+  useEffect(() => {
+    if (state.success) toast("success", state.success, { id: "profile-update-success" })
+    if (state.error && !Object.keys(state.fieldErrors).length) toast("error", state.error, { id: "profile-update-error" })
+  }, [state, toast])
 
   return (
     <form action={formAction} className="grid gap-4 rounded-xl border border-admin-outline-variant/60 bg-admin-surface-container-lowest p-5 sm:grid-cols-2">
-      {state.error ? (
-        <p role="alert" className="rounded-lg bg-admin-error-container p-3 text-sm text-admin-on-error-container sm:col-span-2">
-          {state.error}
-        </p>
-      ) : null}
-      {state.success ? (
-        <p role="status" className="rounded-lg bg-admin-success-container p-3 text-sm text-admin-on-success-container sm:col-span-2">
-          {state.success}
-        </p>
-      ) : null}
-
       <label className="text-sm font-medium text-admin-on-surface">
         পূর্ণ নাম
         <input name="name" required minLength={2} maxLength={80} defaultValue={defaults.name} className={adminInputClass} />

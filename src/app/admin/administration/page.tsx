@@ -1,11 +1,12 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
+import { AdminQueryToast } from "@/components/admin/admin-toast"
 import {
   AdministrativeProfileForm,
   GoverningBoardMemberForm,
 } from "@/components/admin/administration/administration-forms"
 import { DeleteBoardMemberButton } from "@/components/admin/administration/delete-board-member-button"
 import { prisma } from "@/lib/prisma"
-import { CircleCheck, Pencil, Plus, UserRound, X } from "lucide-react"
+import { Pencil, Plus, UserRound } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import {
@@ -61,24 +62,7 @@ export default async function AdministrationAdminPage({
         description="অধ্যক্ষ, উপাধ্যক্ষ এবং গভর্নিং বডি ও ম্যানেজিং কমিটির তথ্য পরিচালনা করুন।"
         breadcrumb={[{ label: "প্রশাসন" }, { label: "প্রশাসনিক" }]}
       />
-      {params.saved ? (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-lg bg-admin-success-container p-3 text-sm text-admin-on-success-container"
-        >
-          <span className="flex items-center gap-2">
-            <CircleCheck aria-hidden className="size-4 shrink-0" />
-            প্রশাসনিক তথ্য সংরক্ষণ হয়েছে।
-          </span>
-          <Link
-            href="/admin/administration"
-            aria-label="সফলতা বার্তা বন্ধ করুন"
-            className="rounded-md p-1 transition-colors hover:opacity-70"
-          >
-            <X aria-hidden className="size-4" />
-          </Link>
-        </div>
-      ) : null}
+      <AdminQueryToast success={params.saved ? "প্রশাসনিক তথ্য সংরক্ষণ হয়েছে।" : undefined} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold text-admin-primary">অধ্যক্ষ ও উপাধ্যক্ষ</h2>

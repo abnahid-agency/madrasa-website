@@ -115,6 +115,7 @@ export function MediaLibrary({ mode, initialCategory, initial, flash, actor }: P
   const [notice, setNotice] = useState<Notice>(flash)
   const [busy, setBusy] = useState<string | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [provider, setProvider] = useState<"drive" | "imagekit" | "blob">("drive")
   const [uploadCategory, setUploadCategory] = useState<DriveCategoryId | "">(
     initialCategory && actor.allowedCategories.includes(initialCategory)
       ? initialCategory
@@ -135,13 +136,16 @@ export function MediaLibrary({ mode, initialCategory, initial, flash, actor }: P
   const maxMb = connection.maxUploadMb
   const imageKitConfigured = initial.imageKit?.configured ?? false
   const imageKitCategory =
-    uploadCategory && isImageKitImageCategory(uploadCategory) && visibility === "public"
+    provider === "imagekit" && uploadCategory && isImageKitImageCategory(uploadCategory)
       ? uploadCategory
       : null
   const useImageKitForUpload = imageKitCategory !== null
-  const canUpload = useImageKitForUpload
-    ? imageKitConfigured && actor.canPublish
-    : canOperate
+  const useBlobForUpload = provider === "blob"
+  const canUpload = provider === "imagekit"
+    ? imageKitCategory !== null && imageKitConfigured && actor.canPublish
+    : useBlobForUpload
+      ? mode === "admin" && actor.canPublish
+      : canOperate
 
   const categories = useMemo(
     () => DRIVE_CATEGORY_LIST.filter((category) => actor.allowedCategories.includes(category.id)),
@@ -167,12 +171,23 @@ export function MediaLibrary({ mode, initialCategory, initial, flash, actor }: P
     setUploadProgress(0)
     setNotice(null)
     try {
+    if (provider === "imagekit" && !imageKitCategory) throw new Error("ImageKit supports configured public image categories only.")
     if (imageKitCategory) {
       const categoryConfig = IMAGEKIT_CATEGORY_CONFIG[imageKitCategory]
         if (file.size > categoryConfig.maxBytes) {
           throw new Error(`ফাইলটি ${Math.round(categoryConfig.maxBytes / (1024 * 1024))} MB সীমার চেয়ে বড়।`)
         }
       await uploadImageKitAsset(file, imageKitCategory, setUploadProgress)
+      } else if (useBlobForUpload) {
+        const category = uploadCategory === "teachers.profiles" || uploadCategory === "gallery" || uploadCategory === "events.posters" || uploadCategory === "administration.profiles"
+          ? uploadCategory
+          : null
+        if (!category) throw new Error("Vercel Blob supports public image categories only.")
+        const form = new FormData()
+        form.set("file", file)
+        form.set("category", category)
+        form.set("altText", title)
+        await apiRequest("/api/admin/media/blob", { method: "POST", body: form })
       } else {
         if (file.size > maxMb * 1024 * 1024) {
           throw new Error(`ফাইলটি ${maxMb} MB সীমার চেয়ে বড়।`)
@@ -201,7 +216,7 @@ export function MediaLibrary({ mode, initialCategory, initial, flash, actor }: P
       }
       setNotice({
         kind: "success",
-        message: `“${file.name}” ${useImageKitForUpload ? "ImageKit-এ" : "Google Drive-এ"} আপলোড হয়েছে।`,
+        message: `“${file.name}” ${useImageKitForUpload ? "ImageKit-এ" : useBlobForUpload ? "Vercel Blob-এ" : "Google Drive-এ"} আপলোড হয়েছে।`,
       })
       setTitle("")
       if (uploadRef.current) uploadRef.current.value = ""
@@ -552,6 +567,15 @@ export function MediaLibrary({ mode, initialCategory, initial, flash, actor }: P
             </p>
           ) : (
             <form onSubmit={handleUpload} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs font-semibold text-admin-on-surface-variant">
+                স্টোরেজ প্রদানকারী
+                <select value={provider} onChange={(event) => { const next = event.target.value as "drive" | "imagekit" | "blob"; setProvider(next); if (next !== "drive") setVisibility("public") }} disabled={busy !== null || mode !== "admin"} className="w-full rounded-lg border border-admin-outline-variant bg-admin-surface-container-low px-3 py-2 text-xs font-medium text-admin-on-surface">
+                  <option value="drive">Google Drive (Default)</option>
+                  <option value="imagekit">ImageKit</option>
+                  <option value="blob">Vercel Blob (Public images)</option>
+                </select>
+              </label>
+
               <label className="flex flex-col gap-1 text-xs font-semibold text-admin-on-surface-variant">
                 ক্যাটাগরি
                 <select

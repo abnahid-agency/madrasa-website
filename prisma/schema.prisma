@@ -68,9 +68,13 @@ model Event {
 model MediaAsset {
   id            String         @id @default(cuid())
   storageKey    String         @unique
+  provider      String         @default("legacy")
+  storagePath   String?
   url           String
   mimeType      String
   sizeBytes     Int
+  originalName  String?
+  category      String?
   width         Int?
   height        Int?
   altText       String?
@@ -78,8 +82,36 @@ model MediaAsset {
   thumbnailUrl  String?
   uploadedById  String?
   createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   eventCovers   Event[]        @relation("EventCover")
   galleryImages GalleryImage[]
+  homepageSliders HomepageSlider[]
+
+  @@index([provider, category])
+}
+
+model HomepageSlider {
+  id            String      @id @default(cuid())
+  imageUrl      String
+  mobileImageUrl String?
+  mediaAssetId  String?
+  mediaAsset    MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  provider      String      @default("legacy")
+  titleBn       String      @default("")
+  titleEn       String      @default("")
+  descriptionBn String      @default("")
+  descriptionEn String      @default("")
+  position      String      @default("center")
+  ctaLabelBn    String?
+  ctaLabelEn    String?
+  ctaUrl        String?
+  displayOrder  Int         @default(0)
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([isActive, displayOrder])
+  @@index([mediaAssetId])
 }
 
 model Post {

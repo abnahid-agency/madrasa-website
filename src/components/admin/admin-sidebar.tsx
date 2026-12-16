@@ -68,6 +68,7 @@ function buildGroups(role: AdminRoleId, draftCount: number): NavGroup[] {
       title: { bn: "স্টোরেজ", en: "Storage" },
       items: [
         { label: { bn: "মিডিয়া লাইব্রেরি", en: "Media Library" }, href: "/admin/media", icon: HardDrive },
+        { label: { bn: "হোমপেজ ম্যানেজার", en: "Homepage Manager" }, href: "/admin/homepage", icon: Images, permission: "content" },
       ],
     },
     {

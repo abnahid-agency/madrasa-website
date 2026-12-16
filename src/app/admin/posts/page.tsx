@@ -7,6 +7,7 @@ import { DeletePostButton } from "@/components/admin/posts/delete-post-button"
 import { getPostRepository } from "@/lib/posts"
 import { postListFiltersSchema } from "@/lib/posts/schema"
 import { CMS_POST_TYPE_LABELS, CMS_POST_TYPES } from "@/lib/posts/labels"
+import { AdminQueryToast } from "@/components/admin/admin-toast"
 
 export const metadata = { title: "পোস্টসমূহ" }
 export const instant = false
@@ -75,8 +76,9 @@ export default async function AdminPostsPage({
         }
       />
 
-      {params.saved === "1" ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">পোস্টটি সংরক্ষণ করা হয়েছে।</p> : null}
-      {params.deleted === "1" ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">পোস্টটি মুছে ফেলা হয়েছে।</p> : null}
+      <AdminQueryToast
+        success={params.saved === "1" ? "পোস্টটি সংরক্ষণ করা হয়েছে।" : params.deleted === "1" ? "পোস্টটি মুছে ফেলা হয়েছে।" : undefined}
+      />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="পোস্টের পরিসংখ্যান">
         {[

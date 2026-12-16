@@ -1,6 +1,7 @@
 import Link from "next/link"
 import Image from "next/image"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
+import { AdminQueryToast } from "@/components/admin/admin-toast"
 import { AdminField } from "@/components/admin/admin-form"
 import { listTeachers } from "@/lib/teachers"
 import { prisma } from "@/lib/prisma"
@@ -23,8 +24,7 @@ export default async function TeachersAdminPage({
   return (
     <div className="flex flex-col gap-5">
       <AdminPageHeader title="শিক্ষক ও কর্মকর্তা" description="শিক্ষক, শিক্ষিকা ও কর্মীদের প্রোফাইল, ছবি এবং প্রকাশনা পরিচালনা করুন।" breadcrumb={[{ label: "একাডেমিক" }, { label: "শিক্ষক ও কর্মকর্তা" }]} />
-      {params.error ? <p role="alert" className="rounded-lg bg-admin-error-container p-3 text-sm text-admin-on-error-container">{params.error}</p> : null}
-      {params.saved ? <p className="rounded-lg bg-admin-success-container p-3 text-sm text-admin-on-success-container">শিক্ষকের তথ্য সংরক্ষণ হয়েছে।</p> : null}
+      <AdminQueryToast success={params.saved ? "শিক্ষকের তথ্য সংরক্ষণ হয়েছে।" : undefined} error={params.error} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <form className="grid flex-1 gap-3 sm:grid-cols-4">
           <AdminField label="খুঁজুন" name="q" defaultValue={params.q} />

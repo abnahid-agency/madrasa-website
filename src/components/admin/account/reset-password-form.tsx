@@ -1,23 +1,23 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useEffect } from "react"
 import { Loader2, ShieldCheck } from "lucide-react"
 import { adminInputClass } from "@/components/admin/admin-form"
 import { resetOwnPasswordWithOtpAction, type PasswordState } from "@/app/admin/account/actions"
+import { useAdminToast } from "@/components/admin/admin-toast"
 
 const initialState: PasswordState = { error: null, success: null }
 
 export function ResetPasswordForm() {
   const [state, formAction, pending] = useActionState(resetOwnPasswordWithOtpAction, initialState)
+  const { toast } = useAdminToast()
+  useEffect(() => {
+    if (state.success) toast("success", state.success, { id: "password-reset-success" })
+    if (state.error) toast("error", state.error, { id: "password-reset-error" })
+  }, [state, toast])
 
   return (
     <form action={formAction} className="grid gap-3 sm:grid-cols-2">
-      {state.error ? (
-        <p role="alert" className="rounded-lg bg-admin-error-container p-3 text-sm text-admin-on-error-container sm:col-span-2">
-          {state.error}
-        </p>
-      ) : null}
-
       <label className="text-sm font-medium text-admin-on-surface sm:col-span-2">
         ইমেইলে পাওয়া ৬ সংখ্যার কোড
         <input

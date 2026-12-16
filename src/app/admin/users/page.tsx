@@ -2,6 +2,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { KeyRound, ShieldCheck, UserCheck, Users, UserX } from "lucide-react"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
+import { AdminQueryToast } from "@/components/admin/admin-toast"
 import { StatCard } from "@/components/admin/stat-card"
 import { CreateUserForm } from "@/components/admin/users/create-user-form"
 import { UserRowActions } from "@/components/admin/users/user-row-actions"
@@ -90,16 +91,7 @@ export default async function AdminUsersPage({
         breadcrumb={[{ label: "ব্যবস্থাপনা" }, { label: "ব্যবহারকারী ও ভূমিকা" }]}
       />
 
-      {params.error ? (
-        <p role="alert" className="rounded-lg bg-admin-error-container p-3 text-sm text-admin-on-error-container">
-          {params.error}
-        </p>
-      ) : null}
-      {flash ? (
-        <p role="status" className="rounded-lg bg-admin-success-container p-3 text-sm text-admin-on-success-container">
-          {flash}
-        </p>
-      ) : null}
+      <AdminQueryToast success={flash ?? undefined} error={params.error} />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

@@ -41,6 +41,10 @@ export async function updateOwnProfileAction(
   const session = await getAdminSession()
   if (!session) return { error: "Unauthorized", fieldErrors: {}, success: null }
 
+  if (formData.has("email")) {
+    return { error: "নিরাপত্তার কারণে নিবন্ধিত ইমেইল পরিবর্তন করা যায় না।", fieldErrors: {}, success: null }
+  }
+
   // Email is intentionally NOT part of this schema. Even a crafted request
   // containing an `email` field is ignored, and Better Auth email changes are
   // disabled in src/lib/auth.ts.

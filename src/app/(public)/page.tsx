@@ -12,6 +12,7 @@ import { QuickLinks } from "@/components/home/quick-links";
 import { createPageMetadata, educationalOrganizationSchema, SITE, websiteSchema } from "@/lib/seo";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getActiveHomepageSlides } from "@/lib/homepage";
 
 export const metadata: Metadata = createPageMetadata({
   title: SITE.title,
@@ -20,7 +21,8 @@ export const metadata: Metadata = createPageMetadata({
 
 export const instant = false;
 
-export default function HomePage() {
+export default async function HomePage() {
+  const slides = await getActiveHomepageSlides();
   return (
     <>
       <NoticeTicker />
@@ -29,7 +31,7 @@ export default function HomePage() {
         {/* One shared container wraps the hero and every homepage section so
             they all line up with the header and footer columns. */}
         <div className="site-container px-3 pt-3.5 sm:px-4">
-          <HeroSlider />
+          <HeroSlider slides={slides} />
 
           <div className="mt-3.5 grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
             {/* Left column */}

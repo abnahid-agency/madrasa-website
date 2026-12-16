@@ -18,6 +18,7 @@ import { getSiteSettings } from "@/lib/settings"
 import { getStoredConnection } from "@/lib/drive/store"
 import { toBnDigits } from "@/lib/bn-format"
 import { saveSettingsAction } from "./actions"
+import { AdminQueryToast } from "@/components/admin/admin-toast"
 
 export const metadata = { title: "সেটিংস" }
 export const instant = false
@@ -102,16 +103,10 @@ export default async function AdminSettingsPage({
         breadcrumb={[{ label: "ব্যবস্থাপনা" }, { label: "সেটিংস" }]}
       />
 
-      {params.updated === "1" ? (
-        <p role="status" className="rounded-lg bg-admin-success-container p-3 text-sm text-admin-on-success-container">
-          সেটিংস সংরক্ষণ করা হয়েছে।
-        </p>
-      ) : null}
-      {params.error ? (
-        <p role="alert" className="rounded-lg bg-admin-error-container p-3 text-sm text-admin-on-error-container">
-          {params.error}
-        </p>
-      ) : null}
+      <AdminQueryToast
+        success={params.updated === "1" ? "সেটিংস সংরক্ষণ করা হয়েছে।" : undefined}
+        error={params.error}
+      />
 
       <form
         action={saveSettingsAction}

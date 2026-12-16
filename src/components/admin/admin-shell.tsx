@@ -6,6 +6,7 @@ import { plusJakarta } from "@/fonts/Fonts"
 import { AdminSidebar } from "./admin-sidebar"
 import { AdminTopbar } from "./admin-topbar"
 import { AdminLanguageProvider } from "./admin-language-provider"
+import { AdminToastProvider } from "./admin-toast"
 import type { AdminRoleId } from "@/lib/admin-roles"
 
 /**
@@ -108,6 +109,7 @@ export function AdminShell({
   const navigating = pendingHref !== null
 
   return (
+    <AdminToastProvider>
     <AdminLanguageProvider>
       <div
         className={`admin-shell min-h-screen bg-admin-surface text-body-md text-admin-on-surface antialiased ${plusJakarta.variable}`}
@@ -155,5 +157,6 @@ export function AdminShell({
         </main>
       </div>
     </AdminLanguageProvider>
+    </AdminToastProvider>
   )
 }

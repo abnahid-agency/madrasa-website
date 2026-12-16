@@ -45,21 +45,14 @@ beforeEach(() => {
 })
 
 describe("own profile updates", () => {
-  it("ignores any email field supplied by the client", async () => {
+  it("rejects any email field supplied by the client", async () => {
     const state = await updateOwnProfileAction(
       initialState,
       formData({ ...validProfile, email: "attacker@example.com" })
     )
 
-    expect(state).toMatchObject({ error: null, success: "প্রোফাইল হালনাগাদ হয়েছে।" })
-    const update = db.user.update.mock.calls[0][0]
-    expect(update.data).toEqual({
-      name: "Updated Admin",
-      username: "updated_admin",
-      displayUsername: "updated_admin",
-      mobile: "+8801700000000",
-    })
-    expect(update.data).not.toHaveProperty("email")
+    expect(state.error).toContain("ইমেইল")
+    expect(db.user.update).not.toHaveBeenCalled()
   })
 
   it("rejects an invalid mobile number", async () => {
@@ -90,5 +83,15 @@ describe("own profile updates", () => {
 
     expect(state.error).toBeNull()
     expect(db.user.update.mock.calls[0][0].data.mobile).toBeNull()
+  })
+
+  it("rejects a crafted email field before any database write", async () => {
+    const data = formData(validProfile)
+    data.set("email", "attacker@example.com")
+
+    const state = await updateOwnProfileAction(initialState, data)
+
+    expect(state.error).toContain("ইমেইল")
+    expect(db.user.update).not.toHaveBeenCalled()
   })
 })

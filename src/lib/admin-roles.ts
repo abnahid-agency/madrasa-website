@@ -169,6 +169,7 @@ const PERMISSION_ROUTES: Record<AdminPermission, string[]> = {
     "/admin/donation",
     "/admin/downloads",
     "/admin/media",
+    "/admin/homepage",
   ],
   academic: [
     "/admin", // dashboard overview (read-only for every role)
@@ -177,6 +178,7 @@ const PERMISSION_ROUTES: Record<AdminPermission, string[]> = {
     "/admin/exams",
     "/admin/results",
     "/admin/media",
+    "/admin/homepage",
   ],
   administration: ["/admin/administration"],
   manage: ["/admin", "/admin/users", "/admin/settings", "/admin/media"],

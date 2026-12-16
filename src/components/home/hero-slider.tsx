@@ -2,9 +2,9 @@
 
 import Image from "next/image"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { heroSlides } from "@/data/madrasa"
 import { T } from "@/components/language-provider"
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import type { HomepageSlide } from "@/lib/homepage"
 
 const AUTOPLAY_MS = 6000
 
@@ -15,7 +15,7 @@ const AUTOPLAY_MS = 6000
  * prefer reduced motion. Until the administration supplies more photos,
  * slides 2-4 reuse the single approved photo with different crops.
  */
-export function HeroSlider() {
+export function HeroSlider({ slides }: { slides: HomepageSlide[] }) {
   const [active, setActive] = useState(0)
   const pausedRef = useRef(false)
   const reducedMotionRef = useRef(false)
@@ -31,7 +31,7 @@ export function HeroSlider() {
 
     const timer = window.setInterval(() => {
       if (!pausedRef.current && !reducedMotionRef.current) {
-        setActive((current) => (current + 1) % heroSlides.length)
+        setActive((current) => (current + 1) % Math.max(slides.length, 1))
       }
     }, AUTOPLAY_MS)
 
@@ -39,11 +39,11 @@ export function HeroSlider() {
       media.removeEventListener("change", update)
       window.clearInterval(timer)
     }
-  }, [])
+  }, [slides.length])
 
   const goTo = useCallback((index: number) => {
-    setActive((index + heroSlides.length) % heroSlides.length)
-  }, [])
+    setActive((index + slides.length) % slides.length)
+  }, [slides.length])
 
   const buttonBase =
     "grid size-9 place-items-center rounded-full bg-[var(--m-caption)]/60 text-white transition-colors " +
@@ -60,7 +60,7 @@ export function HeroSlider() {
       className="relative isolate"
     >
       <div className="relative h-[190px] overflow-hidden sm:h-[220px] lg:h-[250px]">
-        {heroSlides.map((slide, index) => (
+        {slides.map((slide, index) => (
           <div
             key={index}
             aria-hidden={index !== active}
@@ -84,7 +84,15 @@ export function HeroSlider() {
         {/* Caption panel bottom-left */}
         <div className="absolute bottom-3 left-3 max-w-[min(92%,560px)] rounded-md bg-[var(--m-caption)]/95 px-4 py-2.5 text-white shadow-lg sm:bottom-4 sm:left-4 sm:px-5 sm:py-3">
           <p className="whitespace-pre-line text-[15px] font-semibold leading-snug sm:text-[18px] sm:leading-normal">
-            <T as="span" t={heroSlides[active].caption} />
+            <T
+              as="span"
+              t={slides[active]
+                ? {
+                    bn: [slides[active].caption.bn, slides[active].description.bn].filter(Boolean).join("\n"),
+                    en: [slides[active].caption.en, slides[active].description.en].filter(Boolean).join("\n"),
+                  }
+                : { bn: "", en: "" }}
+            />
           </p>
         </div>
 
@@ -108,7 +116,7 @@ export function HeroSlider() {
 
         {/* Dots */}
         <div role="tablist" aria-label="স্লাইড নির্বাচন / Slide selection" className="absolute bottom-3 right-3 flex gap-2">
-          {heroSlides.map((_, index) => (
+          {slides.map((_, index) => (
             <button
               type="button"
               key={index}

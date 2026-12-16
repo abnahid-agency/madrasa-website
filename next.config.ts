@@ -83,6 +83,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "drive.google.com", pathname: "/uc" },
       { protocol: "https", hostname: "picsum.photos", pathname: "/seed/**" },
+      { protocol: "https", hostname: "1sikufl2xa7fp7bw.public.blob.vercel-storage.com", pathname: "/**" },
       ...(imageKitPattern ? [imageKitPattern] : []),
       ...(r2ImagePattern ? [r2ImagePattern] : []),
     ],

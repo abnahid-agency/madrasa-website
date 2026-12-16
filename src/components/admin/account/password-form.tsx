@@ -1,14 +1,20 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useEffect } from "react"
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react"
 import { adminInputClass } from "@/components/admin/admin-form"
 import { changeOwnPasswordAction, type PasswordState } from "@/app/admin/account/actions"
+import { useAdminToast } from "@/components/admin/admin-toast"
 
 const initialState: PasswordState = { error: null, success: null }
 
 export function PasswordForm({ mustChange }: { mustChange: boolean }) {
   const [state, formAction, pending] = useActionState(changeOwnPasswordAction, initialState)
+  const { toast } = useAdminToast()
+  useEffect(() => {
+    if (state.success) toast("success", state.success, { id: "password-update-success" })
+    if (state.error) toast("error", state.error, { id: "password-update-error" })
+  }, [state, toast])
 
   return (
     <form
@@ -26,17 +32,6 @@ export function PasswordForm({ mustChange }: { mustChange: boolean }) {
             : "বর্তমান পাসওয়ার্ড যাচাই করে নতুন পাসওয়ার্ড নির্ধারণ করুন। সংরক্ষণের পর অন্য সব সেশন বাতিল হবে।"}
         </p>
       </div>
-
-      {state.error ? (
-        <p role="alert" className="rounded-lg bg-admin-error-container p-3 text-sm text-admin-on-error-container sm:col-span-2">
-          {state.error}
-        </p>
-      ) : null}
-      {state.success ? (
-        <p role="status" className="rounded-lg bg-admin-success-container p-3 text-sm text-admin-on-success-container sm:col-span-2">
-          {state.success}
-        </p>
-      ) : null}
 
       <label className="text-sm font-medium text-admin-on-surface sm:col-span-2">
         বর্তমান পাসওয়ার্ড

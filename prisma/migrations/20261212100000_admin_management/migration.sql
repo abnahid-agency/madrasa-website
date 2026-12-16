@@ -3,9 +3,9 @@
 -- No existing table, column or row is dropped or rewritten.
 
 ALTER TABLE "User"
-ADD COLUMN "mustChangePassword" BOOLEAN NOT NULL DEFAULT false;
+ADD COLUMN IF NOT EXISTS "mustChangePassword" BOOLEAN NOT NULL DEFAULT false;
 
-CREATE TABLE "SiteSetting" (
+CREATE TABLE IF NOT EXISTS "SiteSetting" (
     "key" TEXT NOT NULL,
     "value" JSONB NOT NULL,
     "updatedById" TEXT,
@@ -14,9 +14,16 @@ CREATE TABLE "SiteSetting" (
     CONSTRAINT "SiteSetting_pkey" PRIMARY KEY ("key")
 );
 
-CREATE INDEX "SiteSetting_updatedById_idx" ON "SiteSetting"("updatedById");
+CREATE INDEX IF NOT EXISTS "SiteSetting_updatedById_idx" ON "SiteSetting"("updatedById");
 
-ALTER TABLE "SiteSetting"
-ADD CONSTRAINT "SiteSetting_updatedById_fkey"
-FOREIGN KEY ("updatedById") REFERENCES "User"("id")
-ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'SiteSetting_updatedById_fkey'
+  ) THEN
+    ALTER TABLE "SiteSetting"
+    ADD CONSTRAINT "SiteSetting_updatedById_fkey"
+    FOREIGN KEY ("updatedById") REFERENCES "User"("id")
+    ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
