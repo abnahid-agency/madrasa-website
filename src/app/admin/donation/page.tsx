@@ -1,4 +1,4 @@
-import { getContent } from "@/lib/content-store"
+import { getDonation } from "@/lib/donation"
 import { saveDonation } from "./actions"
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
 import { AdminCheckbox, AdminField, AdminSubmit, AdminTextarea } from "@/components/admin/admin-form"
@@ -7,7 +7,7 @@ export const instant = false
 
 /** Donation editor — auth is handled by the (dashboard) layout. */
 export default async function AdminDonationPage() {
-  const { donation } = await getContent()
+  const donation = await getDonation()
   const field = (name: string, value?: string, label?: string) => (
     <AdminField label={label || name} name={name} defaultValue={value} />
   )

@@ -386,6 +386,7 @@ model User {
   banned          Boolean   @default(false)
   banReason       String?
   banExpires      DateTime?
+  mustChangePassword Boolean @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -393,6 +394,7 @@ model User {
   accounts       Account[]
   teacherProfile TeacherProfile?
   teacher        Teacher?
+  siteSettingsUpdated SiteSetting[] @relation("SiteSettingUpdatedBy")
 
   @@index([role])
   @@index([mobile])
@@ -523,4 +525,26 @@ model Notice {
   @@index([status, publishedAt])
   @@index([pinned])
   @@index([attachmentFileId])
+}
+
+/// Small, whitelisted, non-sensitive operational settings.
+/// Homepage and About institutional content is intentionally NOT stored here.
+model SiteSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedBy   User?    @relation("SiteSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedById])
+}
+
+/// Shared, short-lived request buckets for serverless-safe abuse protection.
+model RateLimitBucket {
+  key       String   @id
+  count     Int
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
 }

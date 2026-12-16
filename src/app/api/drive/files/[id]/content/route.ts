@@ -1,6 +1,8 @@
 import { getDriveActor } from "@/lib/drive/auth"
+import { DriveIntegrationError } from "@/lib/drive/client"
 import { errorResponse } from "@/lib/drive/http"
 import { getFileContentResponse, getPublicDriveFileUrl } from "@/lib/drive/service"
+import { checkDistributedRateLimit, getClientIp } from "@/lib/rate-limit"
 
 /** Public previews redirect to Drive; private files remain on the authorized proxy. */
 export async function GET(
@@ -8,6 +10,18 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = getClientIp(request.headers)
+    const rate = await checkDistributedRateLimit(`drive-content:${ip}`, {
+      limit: 60,
+      windowMs: 60 * 1000,
+    })
+    if (!rate.allowed) {
+      throw new DriveIntegrationError(
+        "DRIVE_RATE_LIMITED",
+        "Too many file requests. Please wait a moment and try again.",
+        429
+      )
+    }
     const { id } = await params
     const url = new URL(request.url)
     const download = url.searchParams.get("download") === "1"

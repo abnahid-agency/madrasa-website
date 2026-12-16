@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { auth } from "@/lib/auth"
-import { ADMIN_ROLES, canAccessAdminRoute, isAdminRoleId, type AdminRoleId } from "@/lib/admin-roles"
+import { resolveEffectiveAdminRole } from "@/lib/owner"
+import {
+  ADMIN_ROLES,
+  canAccessAdminRoute,
+  getAdminRoleId,
+  getUserRole,
+  isUserBanned,
+} from "@/lib/admin-roles"
 
 async function betterAuthSession(request: NextRequest) {
   return auth.api.getSession({ headers: request.headers })
@@ -9,16 +16,12 @@ async function betterAuthSession(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
   const authSession = await betterAuthSession(request)
-  const rawRole = String(authSession?.user?.role ?? "")
-  const role: AdminRoleId | null =
-    rawRole === "owner"
-      ? "owner"
-      : rawRole === "super_admin"
-        ? "super_admin"
-        : isAdminRoleId(rawRole)
-          ? rawRole
-          : null
-  const isAdmin = Boolean(role && role !== ("teacher" as unknown as AdminRoleId))
+  const user = authSession?.user
+  const activeUser = user && !isUserBanned(user) ? user : null
+  const role = activeUser
+    ? getAdminRoleId({ ...activeUser, role: resolveEffectiveAdminRole(activeUser) })
+    : null
+  const isAdmin = role !== null
 
   if (pathname === "/login" || pathname.startsWith("/login/")) {
     if (isAdmin) return NextResponse.redirect(new URL("/admin", request.url))
@@ -27,7 +30,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/teacher" || pathname.startsWith("/teacher/")) {
     const isLogin = pathname === "/teacher/login" || pathname.startsWith("/teacher/login/")
-    const isTeacher = rawRole === "teacher"
+    const isTeacher = getUserRole(activeUser) === "teacher"
     if (isLogin) {
       if (isTeacher) return NextResponse.redirect(new URL("/teacher", request.url))
       return NextResponse.next()
@@ -48,6 +51,9 @@ export async function proxy(request: NextRequest) {
     }
     if (!canAccessAdminRoute(role, pathname)) {
       return NextResponse.redirect(new URL(ADMIN_ROLES[role].homePath, request.url))
+    }
+    if (activeUser?.mustChangePassword && pathname !== "/admin/account") {
+      return NextResponse.redirect(new URL("/admin/account?first=1", request.url))
     }
   }
 

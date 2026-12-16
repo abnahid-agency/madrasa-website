@@ -3,7 +3,7 @@ import { T } from "@/components/language-provider"
 import { InnerPage } from "@/components/layout/inner-page"
 import { PendingNote } from "@/components/layout/pending-note"
 import { SectionCard } from "@/components/home/section-card"
-import type { DonationInfo } from "@/lib/content-store"
+import type { DonationInfo } from "@/lib/donation"
 
 export function DonationPage({ donation }: { donation: DonationInfo }) {
   return <InnerPage title={donation.title} subtitle={{ bn: "মাদরাসার উন্নয়নে আপনার সহায়তা", en: "Support the development of the madrasah" }}>

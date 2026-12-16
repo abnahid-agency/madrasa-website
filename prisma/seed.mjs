@@ -9,18 +9,31 @@ process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)))
 const prisma = new PrismaClient()
 const noticeSeeds = JSON.parse(await readFile(new URL("./notice-seed.json", import.meta.url), "utf8"))
 
-function required(name, fallback) {
+const DISALLOWED_PASSWORDS = new Set([
+  "Owner-Dev-Password-2026",
+  "SuperAdmin-Dev-Password-2026",
+  "replace-with-a-strong-owner-password",
+  "replace-with-a-strong-super-admin-password",
+])
+
+function optional(name, fallback = null) {
   const value = process.env[name]?.trim()
   return value || fallback
 }
 
-async function seedAccount(input) {
-  const password = input.password
-  if (password.length < 12) {
-    throw new Error(`${input.envPrefix}_PASSWORD must be at least 12 characters`)
+function requiredSecret(name) {
+  const value = process.env[name]?.trim()
+  if (!value || value.length < 12 || DISALLOWED_PASSWORDS.has(value)) {
+    throw new Error(
+      `${name} must be explicitly set to a strong password (at least 12 characters, not a placeholder or dev default).`
+    )
   }
+  return value
+}
 
-  const passwordHash = await hashPassword(password)
+async function seedAccount(input) {
+  const resetPasswords = process.argv.includes("--reset-passwords")
+  const passwordHash = await hashPassword(input.password)
   const user = await prisma.user.upsert({
     where: { email: input.email },
     create: {
@@ -57,7 +70,7 @@ async function seedAccount(input) {
       userId: user.id,
       password: passwordHash,
     },
-    update: { password: passwordHash },
+    update: resetPasswords ? { password: passwordHash } : {},
   })
 
   return user
@@ -105,12 +118,12 @@ async function main() {
     return
   }
 
-  const requiredColumns = await prisma.$queryRawUnsafe(`
+  const requiredColumns = await prisma.$queryRaw`
     SELECT column_name
     FROM information_schema.columns
     WHERE table_schema = 'public'
       AND table_name = 'User'
-  `)
+  `
   const columnNames = new Set(requiredColumns.map((row) => row.column_name))
   for (const column of ["mobile", "username", "displayUsername", "banned", "banReason", "banExpires"]) {
     if (!columnNames.has(column)) {
@@ -122,21 +135,21 @@ async function main() {
 
   const owner = await seedAccount({
     envPrefix: "SEED_OWNER",
-    name: required("SEED_OWNER_NAME", "Institution Owner"),
-    email: required("SEED_OWNER_EMAIL", "owner@ghdm.local"),
-    username: required("SEED_OWNER_USERNAME", "owner"),
-    mobile: required("SEED_OWNER_MOBILE", null),
-    password: required("SEED_OWNER_PASSWORD", "Owner-Dev-Password-2026"),
+    name: optional("SEED_OWNER_NAME", "Institution Owner"),
+    email: optional("SEED_OWNER_EMAIL", "owner@ghdm.local"),
+    username: optional("SEED_OWNER_USERNAME", "owner"),
+    mobile: optional("SEED_OWNER_MOBILE", null),
+    password: requiredSecret("SEED_OWNER_PASSWORD"),
     role: "owner",
   })
 
   const superAdmin = await seedAccount({
     envPrefix: "SEED_SUPER_ADMIN",
-    name: required("SEED_SUPER_ADMIN_NAME", "Super Admin"),
-    email: required("SEED_SUPER_ADMIN_EMAIL", "superadmin@ghdm.local"),
-    username: required("SEED_SUPER_ADMIN_USERNAME", "superadmin"),
-    mobile: required("SEED_SUPER_ADMIN_MOBILE", null),
-    password: required("SEED_SUPER_ADMIN_PASSWORD", "SuperAdmin-Dev-Password-2026"),
+    name: optional("SEED_SUPER_ADMIN_NAME", "Super Admin"),
+    email: optional("SEED_SUPER_ADMIN_EMAIL", "superadmin@ghdm.local"),
+    username: optional("SEED_SUPER_ADMIN_USERNAME", "superadmin"),
+    mobile: optional("SEED_SUPER_ADMIN_MOBILE", null),
+    password: requiredSecret("SEED_SUPER_ADMIN_PASSWORD"),
     role: "super_admin",
   })
 

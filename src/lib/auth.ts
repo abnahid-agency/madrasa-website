@@ -5,6 +5,7 @@ import { emailOTP } from "better-auth/plugins/email-otp"
 import { username } from "better-auth/plugins/username"
 import { Resend } from "resend"
 import { prisma } from "./prisma"
+import { canCreateSessionForUser } from "./auth-guards"
 
 async function sendPasswordResetOtp(email: string, otp: string): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim()
@@ -25,6 +26,21 @@ async function sendPasswordResetOtp(email: string, otp: string): Promise<void> {
   })
 }
 
+function buildTrustedOrigins(): string[] {
+  const origins = new Set<string>()
+  for (const raw of [process.env.BETTER_AUTH_URL, process.env.NEXT_PUBLIC_SITE_URL]) {
+    const trimmed = raw?.trim()
+    if (!trimmed) continue
+    try {
+      origins.add(new URL(trimmed).origin)
+    } catch {
+      // Ignore invalid URL strings
+    }
+  }
+  if (origins.size === 0) origins.add("http://localhost:3000")
+  return [...origins]
+}
+
 export const auth = betterAuth({
   appName: "Ghuradumbur Madrasa",
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -40,17 +56,28 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
   },
   user: {
+    changeEmail: {
+      enabled: false,
+    },
     additionalFields: {
       role: { type: "string", required: false, defaultValue: "user", input: false },
       mobile: { type: "string", required: false, input: false },
+      banned: { type: "boolean", required: false, defaultValue: false, input: false },
+      banExpires: { type: "date", required: false, input: false },
+      mustChangePassword: { type: "boolean", required: false, defaultValue: false, input: false },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => canCreateSessionForUser(session.userId),
+      },
     },
   },
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production",
   },
-  trustedOrigins: process.env.BETTER_AUTH_URL
-    ? [process.env.BETTER_AUTH_URL]
-    : ["http://localhost:3000"],
+  trustedOrigins: buildTrustedOrigins(),
   rateLimit: {
     enabled: true,
     window: 60,

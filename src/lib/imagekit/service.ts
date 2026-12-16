@@ -3,6 +3,7 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 import { getUploadAuthParams } from "@imagekit/next/server"
 import { prisma } from "@/lib/prisma"
+import { checkDistributedRateLimit, getClientIp } from "@/lib/rate-limit"
 import type { DriveCategoryId } from "@/lib/drive/categories"
 import type { DriveActor } from "@/lib/drive/auth"
 import {
@@ -390,21 +391,14 @@ export async function assertImageKitMutationRequest(request: Request, limit = 20
     throw new ImageKitServiceError("CSRF_ORIGIN_INVALID", "Invalid request origin.", 403)
   }
 
-  const now = Date.now()
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown"
-  const state = uploadWindows.get(ip)
-  if (!state || state.resetAt <= now) {
-    uploadWindows.set(ip, { count: 1, resetAt: now + 60_000 })
-    return
-  }
-  if (state.count >= limit) {
+  const rate = await checkDistributedRateLimit(`imagekit-upload:${getClientIp(request.headers)}`, {
+    limit,
+    windowMs: 60_000,
+  })
+  if (!rate.allowed) {
     throw new ImageKitServiceError("IMAGEKIT_RATE_LIMITED", "Too many image requests. Wait a moment and try again.", 429)
   }
-  state.count += 1
 }
-
-type UploadWindow = { count: number; resetAt: number }
-const uploadWindows = new Map<string, UploadWindow>()
 
 export function imageKitErrorResponse(error: unknown): Response {
   if (error instanceof ImageKitServiceError) {

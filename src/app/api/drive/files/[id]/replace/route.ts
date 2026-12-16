@@ -19,7 +19,7 @@ export async function POST(
   try {
     const actor = await requireDriveActor()
     assertSameOrigin(request)
-    assertUploadRateLimit(request)
+    await assertUploadRateLimit(request)
     const { id } = await params
 
     const config = getDriveConfig()

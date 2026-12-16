@@ -7,6 +7,12 @@ obtain/generate each key in `.env`.
 > into chat or a ticket, and never put these values in a `NEXT_PUBLIC_*` variable (those ship to the
 > browser).
 
+> **Status (December 2026):** Administrator sign-in uses Better Auth email/username + password
+> sessions, and roles are managed in `/admin/users`. See
+> [`role-management.md`](./role-management.md) for the current role model, owner bootstrap and
+> account rules. Parts of this guide that describe `ADMIN_SECRET`, `ADMIN_EDITOR_SECRET`,
+> `ADMIN_RESULTS_SECRET` or `TEACHER_ACCOUNTS` are historical and no longer control admin access.
+
 ---
 
 ## 0. The short version

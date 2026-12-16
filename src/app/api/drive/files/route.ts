@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   try {
     const actor = await requireDriveActor()
     assertSameOrigin(request)
-    assertUploadRateLimit(request)
+    await assertUploadRateLimit(request)
 
     const config = getDriveConfig()
     assertUploadSize(request, config.maxUploadBytes)

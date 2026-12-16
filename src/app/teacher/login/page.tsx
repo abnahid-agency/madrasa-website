@@ -1,5 +1,7 @@
 import Image from "next/image"
 import { auth } from "@/lib/auth"
+import { isUserBanned } from "@/lib/admin-roles"
+import { sanitizeTeacherRedirect } from "@/lib/auth-redirects"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { institution } from "@/data/institution/institution"
@@ -20,8 +22,16 @@ export default async function TeacherLoginPage({
     searchParams,
     auth.api.getSession({ headers: await headers() }),
   ])
-  if (session?.user && String(session.user.role) === "teacher") redirect("/teacher")
-  const target = next?.startsWith("/teacher") ? next : "/teacher"
+  // A banned teacher may still hold a valid cookie; do not redirect them into
+  // the portal (the proxy would bounce them back here → redirect loop).
+  if (
+    session?.user &&
+    !isUserBanned(session.user) &&
+    session.user.role === "teacher"
+  ) {
+    redirect("/teacher")
+  }
+  const target = sanitizeTeacherRedirect(next ?? "")
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-admin-surface px-6 py-10">
@@ -46,7 +56,9 @@ export default async function TeacherLoginPage({
                   role="alert"
                   className="rounded-lg bg-admin-error-container px-3 py-2 text-label-md text-admin-on-error-container"
                 >
-                  ইমেইল বা মোবাইল নম্বর এবং পাসওয়ার্ডটি সঠিক নয়।
+                  {error === "ratelimit"
+                    ? "অনেকবার ব্যর্থ লগইন চেষ্টা হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।"
+                    : "ইমেইল বা মোবাইল নম্বর এবং পাসওয়ার্ডটি সঠিক নয়।"}
                 </p>
               ) : null}
               <label className="block text-sm font-medium text-admin-on-surface">

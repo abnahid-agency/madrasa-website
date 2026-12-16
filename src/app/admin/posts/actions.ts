@@ -5,6 +5,7 @@ import type { PostStatus } from "@prisma/client"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { requirePermission } from "@/lib/admin-auth"
+import { sanitizeNoticeBody } from "@/lib/notice-content"
 import { prisma } from "@/lib/prisma"
 import { transliterateBnToEn } from "@/lib/teacher-utils"
 import { getPostRepository } from "@/lib/posts"
@@ -60,8 +61,8 @@ function readInput(formData: FormData, current?: ContentPost): unknown {
     titleEn: text("titleEn"),
     shortDescBn: text("shortDescBn"),
     shortDescEn: text("shortDescEn"),
-    bodyBn: String(formData.get("bodyBn") ?? ""),
-    bodyEn: String(formData.get("bodyEn") ?? ""),
+    bodyBn: sanitizeNoticeBody(String(formData.get("bodyBn") ?? "")),
+    bodyEn: sanitizeNoticeBody(String(formData.get("bodyEn") ?? "")),
     eventDate,
     eventDateLabelBn: text("eventDateLabelBn"),
     eventDateLabelEn: text("eventDateLabelEn"),

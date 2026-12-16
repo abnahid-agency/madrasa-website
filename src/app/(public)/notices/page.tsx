@@ -15,6 +15,7 @@ import {
   listPublishedNoticesPage,
   NOTICE_PAGE_SIZE,
 } from "@/lib/notices"
+import { getSiteSettings } from "@/lib/settings"
 import { createPageMetadata } from "@/lib/seo"
 import { BellDot, ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import type { Metadata } from "next"
@@ -46,9 +47,10 @@ function pageHref(page: number): string {
 export default async function NoticesPage({ searchParams }: NoticesPageProps) {
   const { page: pageParam } = await searchParams
   const requestedPage = getRequestedPage(pageParam)
+  const { noticesPerPage } = await getSiteSettings()
   const { notices, total, page, pageCount } = await listPublishedNoticesPage(
     requestedPage,
-    NOTICE_PAGE_SIZE
+    noticesPerPage || NOTICE_PAGE_SIZE
   )
 
   if (pageParam !== undefined) {

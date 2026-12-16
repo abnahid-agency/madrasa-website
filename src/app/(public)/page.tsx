@@ -84,11 +84,15 @@ export default function HomePage() {
       {/* Structured data: search engines / AEO can resolve the organization and site search. */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(educationalOrganizationSchema()) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(educationalOrganizationSchema()).replace(/</g, "\\u003c"),
+        }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema()) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(websiteSchema()).replace(/</g, "\\u003c"),
+        }}
       />
     </>
   );

@@ -1,11 +1,25 @@
 import { getPublishedDownloadContent } from "@/lib/downloads/service"
+import { DriveIntegrationError } from "@/lib/drive/client"
 import { errorResponse } from "@/lib/drive/http"
+import { checkDistributedRateLimit, getClientIp } from "@/lib/rate-limit"
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    const ip = getClientIp(request.headers)
+    const rate = await checkDistributedRateLimit(`download-content:${ip}`, {
+      limit: 60,
+      windowMs: 60 * 1000,
+    })
+    if (!rate.allowed) {
+      throw new DriveIntegrationError(
+        "DOWNLOAD_RATE_LIMITED",
+        "Too many download requests. Please wait a moment and try again.",
+        429
+      )
+    }
     const { slug } = await params
     const url = new URL(request.url)
     const download = url.searchParams.get("download") === "1"

@@ -1,6 +1,7 @@
 import "server-only"
 
 import { DriveIntegrationError } from "./client"
+import { checkDistributedRateLimit, getClientIp } from "@/lib/rate-limit"
 
 /**
  * Route-handler helpers: origin checks and consistent, secret-free errors.
@@ -65,25 +66,16 @@ export function assertUploadSize(request: Request, maxBytes: number): void {
   }
 }
 
-const uploadWindows = new Map<string, { count: number; resetAt: number }>()
-
-export function assertUploadRateLimit(request: Request, limit = 20): void {
-    const now = Date.now()
-    const key =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown"
-    const current = uploadWindows.get(key)
-    if (!current || current.resetAt <= now) {
-      uploadWindows.set(key, { count: 1, resetAt: now + 60_000 })
-      return
-    }
-    if (current.count >= limit) {
-      throw new DriveIntegrationError(
-        "UPLOAD_RATE_LIMITED",
-        "Too many uploads in a short period. Wait a moment and try again.",
-        429
-      )
-    }
-    current.count += 1
+export async function assertUploadRateLimit(request: Request, limit = 20): Promise<void> {
+  const rate = await checkDistributedRateLimit(`drive-upload:${getClientIp(request.headers)}`, {
+    limit,
+    windowMs: 60_000,
+  })
+  if (!rate.allowed) {
+    throw new DriveIntegrationError(
+      "UPLOAD_RATE_LIMITED",
+      "Too many uploads in a short period. Wait a moment and try again.",
+      429
+    )
+  }
 }

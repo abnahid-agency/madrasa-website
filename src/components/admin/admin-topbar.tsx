@@ -3,7 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, Search } from "lucide-react"
+import { Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, Search, Settings, UserRound } from "lucide-react"
 import { institution } from "@/data/institution/institution"
 import { t, type LocalizedText } from "@/lib/i18n"
 import { useAdminLanguage } from "./admin-language-provider"
@@ -35,6 +35,10 @@ const SECTION_LABELS: { prefix: string; label: LocalizedText }[] = [
   { prefix: "/admin/administration", label: { bn: "প্রশাসনিক", en: "Administration" } },
   { prefix: "/admin/downloads", label: { bn: "ডাউনলোড ব্যবস্থাপনা", en: "Downloads" } },
   { prefix: "/admin/teachers", label: { bn: "শিক্ষক ও কর্মকর্তা", en: "Teachers & Staff" } },
+  { prefix: "/admin/users", label: { bn: "ব্যবহারকারী ও ভূমিকা", en: "Users & Roles" } },
+  { prefix: "/admin/settings", label: { bn: "সেটিংস", en: "Settings" } },
+  { prefix: "/admin/profile", label: { bn: "আমার প্রোফাইল", en: "My Profile" } },
+  { prefix: "/admin/account", label: { bn: "আমার অ্যাকাউন্ট", en: "My Account" } },
   { prefix: "/admin", label: { bn: "ড্যাশবোর্ড", en: "Dashboard" } },
 ]
 
@@ -173,6 +177,23 @@ export function AdminTopbar({
                 <p className="truncate text-xs font-semibold text-admin-on-surface">{adminName}</p>
                 <p className="truncate text-[11px] text-admin-outline">{adminRole}</p>
               </div>
+              <Link
+                href="/admin/profile"
+                onNavigate={() => onNavigate("/admin/profile")}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-admin-on-surface-variant transition-colors hover:bg-admin-surface-container-low hover:text-admin-primary"
+              >
+                <UserRound className="h-3.5 w-3.5" aria-hidden />
+                {t({ bn: "আমার প্রোফাইল", en: "My Profile" }, lang)}
+              </Link>
+              <Link
+                href="/admin/account"
+                onNavigate={() => onNavigate("/admin/account")}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-admin-on-surface-variant transition-colors hover:bg-admin-surface-container-low hover:text-admin-primary"
+              >
+                <Settings className="h-3.5 w-3.5" aria-hidden />
+                {t({ bn: "আমার অ্যাকাউন্ট", en: "My Account" }, lang)}
+              </Link>
+              <div className="my-1 border-t border-admin-outline-variant/40" />
               <form action={logoutAction}>
                 <button
                   type="submit"

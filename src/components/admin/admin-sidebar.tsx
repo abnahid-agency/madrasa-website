@@ -89,8 +89,8 @@ function buildGroups(role: AdminRoleId, draftCount: number): NavGroup[] {
     {
       title: { bn: "ব্যবস্থাপনা", en: "Management" },
       items: [
-        { label: { bn: "ব্যবহারকারী ও ভূমিকা", en: "Users & Roles" }, icon: UserCog, permission: "manage", disabled: true },
-        { label: { bn: "সেটিংস", en: "Settings" }, icon: Settings, permission: "manage", disabled: true },
+        { label: { bn: "ব্যবহারকারী ও ভূমিকা", en: "Users & Roles" }, href: "/admin/users", icon: UserCog, permission: "manage" },
+        { label: { bn: "সেটিংস", en: "Settings" }, href: "/admin/settings", icon: Settings, permission: "manage" },
       ],
     },
   ]

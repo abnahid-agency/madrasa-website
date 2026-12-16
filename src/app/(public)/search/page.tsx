@@ -99,7 +99,8 @@ async function SearchResults({
 }: {
   searchParams: Promise<{ q?: string }>
 }) {
-  const { q = "" } = await searchParams
+  const { q: rawQ = "" } = await searchParams
+  const q = rawQ.trim().slice(0, 100)
   const notices = await listPublishedNotices()
   const index: Entry[] = [
     ...staticIndex,

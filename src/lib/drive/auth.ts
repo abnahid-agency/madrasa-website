@@ -4,7 +4,7 @@ import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { getAdminSession } from "@/lib/admin-auth"
-import type { AdminRoleId } from "@/lib/admin-roles"
+import { isUserBanned, type AdminRoleId } from "@/lib/admin-roles"
 import {
   DRIVE_CATEGORY_IDS,
   type DriveCategoryId,
@@ -55,29 +55,51 @@ const ACADEMIC_CATEGORIES: DriveCategoryId[] = [
 const ADMIN_CATEGORIES: Record<AdminRoleId, DriveCategoryId[]> = {
   owner: [...DRIVE_CATEGORY_IDS],
   super_admin: [...DRIVE_CATEGORY_IDS],
+  institution_manager: [
+    ...CONTENT_CATEGORIES,
+    ...ACADEMIC_CATEGORIES,
+    "administration.profiles",
+    "administration",
+    "academic.documents",
+  ],
   content_editor: CONTENT_CATEGORIES,
   results_manager: ACADEMIC_CATEGORIES,
+  // Technical support gets public-facing asset categories only. It must not
+  // receive student/results documents or other private institutional files.
+  technical_support: [
+    "notices",
+    "events.posters",
+    "gallery",
+    "downloads",
+    "administration.profiles",
+    "administration",
+  ],
 }
 
-function adminActor(role: AdminRoleId, roleLabel: string, name: string): DriveActor {
+function adminActor(userId: string, role: AdminRoleId, roleLabel: string, name: string): DriveActor {
+  const isFullAdmin = role === "owner" || role === "super_admin"
   return {
-    id: `admin:${role}`,
+    id: userId,
     name,
     kind: "admin",
     roleLabel,
     adminRole: role,
     allowedCategories: [...ADMIN_CATEGORIES[role]],
-    canManageConnection: role === "owner" || role === "super_admin",
-    canPublish: role === "owner" || role === "super_admin" || role === "content_editor" || role === "results_manager",
-    canDeleteAny: role === "owner" || role === "super_admin",
-    isSuperAdmin: role === "owner" || role === "super_admin",
+    canManageConnection: isFullAdmin,
+    canPublish:
+      isFullAdmin ||
+      role === "institution_manager" ||
+      role === "content_editor" ||
+      role === "results_manager",
+    canDeleteAny: isFullAdmin,
+    isSuperAdmin: isFullAdmin,
   }
 }
 
 /** Resolve the signed-in admin or teacher. Null when signed out. */
 export async function getDriveActor(): Promise<DriveActor | null> {
   const admin = await getAdminSession()
-  if (admin) return adminActor(admin.role, admin.roleLabel, admin.name)
+  if (admin) return adminActor(admin.userId, admin.role, admin.roleLabel, admin.name)
   return getTeacherDriveActor()
 }
 
@@ -85,7 +107,7 @@ export async function getDriveActor(): Promise<DriveActor | null> {
 export async function getTeacherDriveActor(): Promise<DriveActor | null> {
   const session = await auth.api.getSession({ headers: await headers() })
   const user = session?.user
-  if (!user || String(user.role) !== "teacher") return null
+  if (!user || isUserBanned(user) || user.role !== "teacher") return null
   const profile = await prisma.teacherProfile.findUnique({ where: { userId: user.id } })
   const allowed = Array.isArray(profile?.allowedCategories)
     ? (profile.allowedCategories as string[]).filter((category) =>
@@ -139,7 +161,10 @@ export function canAccessRecord(actor: DriveActor, record: DriveFileRecord): boo
 
 export function canManageRecord(actor: DriveActor, record: DriveFileRecord): boolean {
   if (!canAccessRecord(actor, record)) return false
-  if (actor.isSuperAdmin) return true
+  // Institutional admin media is shared. Category access and the explicit
+  // mutation permission determine management rights; only teachers remain
+  // scoped to their own files.
+  if (actor.kind === "admin") return true
   return record.ownerId === actor.id
 }
 
@@ -150,7 +175,7 @@ export function assertCanManageRecord(actor: DriveActor, record: DriveFileRecord
   if (!canManageRecord(actor, record)) {
     throw new DriveIntegrationError(
       "FORBIDDEN",
-      "Only the uploader or a super admin can change this file.",
+      "You do not have permission to change this file.",
       403
     )
   }

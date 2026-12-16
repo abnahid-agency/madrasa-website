@@ -4,6 +4,7 @@ import { headers } from "next/headers"
 import { LogOut } from "lucide-react"
 import { institution } from "@/data/institution/institution"
 import { auth } from "@/lib/auth"
+import { isUserBanned } from "@/lib/admin-roles"
 import { teacherLogout } from "./login/actions"
 
 export const metadata = {
@@ -18,7 +19,9 @@ export const instant = false
  */
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const session = await auth.api.getSession({ headers: await headers() })
-  const teacher = session?.user && String(session.user.role) === "teacher" ? session.user : null
+  const user = session?.user
+  const teacher =
+    user && !isUserBanned(user) && user.role === "teacher" ? user : null
 
   // `/teacher/login` lives inside this layout too, so the layout must NOT
   // redirect: doing so would loop the signed-out login page into itself.

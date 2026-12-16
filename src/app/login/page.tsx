@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { redirect } from "next/navigation"
 import { getAdminSession } from "@/lib/admin-auth"
+import { sanitizeAdminRedirect } from "@/lib/auth-redirects"
 import { institution } from "@/data/institution/institution"
 import { adminLogin } from "./actions"
 
@@ -20,7 +21,7 @@ export default async function AdminLoginPage({
   const [session, { next, error }] = await Promise.all([getAdminSession(), searchParams])
   if (session) redirect("/admin")
 
-  const target = next?.startsWith("/admin") ? next : "/admin"
+  const target = sanitizeAdminRedirect(next ?? "")
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-admin-surface px-6 py-10">
@@ -42,7 +43,15 @@ export default async function AdminLoginPage({
             <input type="hidden" name="next" value={target} />
             {error ? (
               <p role="alert" className="rounded-lg bg-admin-error-container px-3 py-2 text-label-md text-admin-on-error-container">
-                লগইন তথ্য সঠিক নয় বা এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই।
+                {error === "ratelimit"
+                  ? "অনেকবার ব্যর্থ লগইন চেষ্টা হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।"
+                  : error === "reset"
+                    ? "পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে। নতুন পাসওয়ার্ড দিয়ে লগইন করুন।"
+                    : error === "norole"
+                      ? "এই অ্যাকাউন্টে কোনো প্রশাসনিক ভূমিকা নির্ধারিত নেই। আপনার অ্যাকাউন্টটি সাধারণ ব্যবহারকারী হিসেবে বৈধ, কিন্তু অ্যাডমিন ড্যাশবোর্ডে প্রবেশের অনুমতি নেই।"
+                      : error === "banned"
+                        ? "এই অ্যাকাউন্টটি স্থগিত করা হয়েছে। প্রতিষ্ঠানের প্রশাসকের সাথে যোগাযোগ করুন।"
+                        : "লগইন তথ্য সঠিক নয়।"}
               </p>
             ) : null}
             <label className="block text-sm font-medium text-admin-on-surface">
@@ -82,7 +91,7 @@ export default async function AdminLoginPage({
         </div>
 
         <p className="mt-4 text-center text-label-md text-admin-outline">
-          অনুমোদিত কর্মকর্তারা অফিস থেকে প্রাপ্ত সিক্রেট ব্যবহার করুন।
+          অনুমোদিত কর্মকর্তারা অফিস থেকে প্রাপ্ত অ্যাকাউন্ট ও পাসওয়ার্ড ব্যবহার করুন।
         </p>
       </div>
     </main>
